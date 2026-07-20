@@ -300,6 +300,15 @@ build_idf_v5.5:
 
 # Compile-cover the no-claim + esp_secure_cert_mgr config.
 # esp32 => DS_PERIPHERAL off, esp32c3 => DS_PERIPHERAL on.
+build_secure_cert_v5.4:
+  extends: .build_template
+  image: espressif/idf:release-v5.4
+  variables:
+    EXAMPLE_TARGETS: "esp32 esp32c3"
+    EXAMPLES: "led_light"
+  script:
+    - *build_secure_cert_configs
+
 build_secure_cert_v5.5:
   extends: .build_template
   image: espressif/idf:release-v5.5
