@@ -136,7 +136,27 @@ esp_err_t app_wifi_internal_init(void)
     /* Initialize Wi-Fi including netif with default config */
     esp_netif_create_default_wifi_sta();
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_wifi_init(&cfg));
+    esp_err_t err = ESP_FAIL;
+#if CONFIG_ESP_WIFI_REMOTE_ENABLED
+    /* esp-hosted SDIO and its RPC dispatcher start asynchronously. A cold
+     * Tab5 boot can reach this point before the C6 data path is TX-ready.
+     * Retry instead of turning a transient ESP_FAIL into a panic. */
+    for (int attempt = 1; attempt <= 5; attempt++) {
+        err = esp_wifi_init(&cfg);
+        if (err == ESP_OK || err == ESP_ERR_INVALID_STATE) {
+            return ESP_OK;
+        }
+        ESP_LOGW(TAG, "esp_wifi_init failed (%s), retry %d/5",
+                 esp_err_to_name(err), attempt);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+#else
+    err = esp_wifi_init(&cfg);
+    if (err == ESP_OK || err == ESP_ERR_INVALID_STATE) {
+        return ESP_OK;
+    }
+#endif
+    return err;
 #endif /* APP_NETWORK_PROV_ENABLED */
     return ESP_OK;
 #else /* CONFIG_NETWORK_PROV_NETWORK_TYPE_THREAD */
