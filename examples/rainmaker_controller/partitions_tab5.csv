@@ -1,0 +1,36 @@
+# Tab5 (16 MB flash). Production-ready RainMaker controller layout.
+#
+# Highlights:
+#   - PARTITION_TABLE_OFFSET=0x10000 (set in sdkconfig.defaults) gives the
+#     bootloader 56 KB of room — enough headroom for Secure Boot V2 +
+#     Flash Encryption to be enabled later without re-laying-out flash.
+#   - 6 MB symmetric OTA slots. The current ESP32-P4 image is about 5.8 MB
+#     (about 8% free). Accepted for this MR: the welcome frame stays a raw
+#     RGB565, and the CJK name font stays in the app image (follow-up).
+#   - 252 KB nvs covers RainMaker config + Matter fabrics + app prefs +
+#     plenty of headroom; nvs_keys (4 KB) reserved so encrypted-NVS
+#     can be enabled without reflashing the partition table.
+#   - esp_secure_cert (8 KB) reserved for production claiming via
+#     mfg_tool, replacing the cert-in-fctry path when we go to scale.
+#   - 2 MB SPIFFS storage for asset cache / models / future Matter data.
+#   - 1.625 MB reserved partition (subtype is a placeholder) — truly
+#     future use; can later be re-tagged once we know what's needed.
+#   - fctry pinned at 0x056000 (offset must be passed to rainmaker.py
+#     claim via --fctry-offset 0x056000; firmware addresses by name).
+#
+# Alignment:
+#   - App partitions: 64-KB aligned offsets and sizes (P4 MMU page size,
+#     required by flash encryption).
+#   - All other partitions: 4-KB aligned (sector boundary).
+#
+# Name,             Type, SubType,   Offset,    Size,      Flags
+nvs,                data, nvs,       0x011000,  0x03F000,
+otadata,            data, ota,       0x050000,  0x002000,
+phy_init,           data, phy,       0x052000,  0x001000,
+nvs_keys,           data, nvs_keys,  0x053000,  0x001000,  encrypted
+esp_secure_cert,    0x3F, ,          0x054000,  0x002000,  encrypted
+fctry,              data, nvs,       0x056000,  0x006000,
+storage,            data, spiffs,    0x060000,  0x200000,
+reserved,           data, fat,       0x260000,  0x1A0000,
+ota_0,              app,  ota_0,     0x400000,  0x600000,
+ota_1,              app,  ota_1,     0xA00000,  0x600000,

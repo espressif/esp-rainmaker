@@ -12,16 +12,19 @@
 #include <cJSON.h>
 #include <nvs_flash.h>
 #include <esp_console.h>
+#include <esp_heap_caps.h>
 #include <sdkconfig.h>
 #include <esp_log.h>
 #include <esp_system.h>
 #include <argtable3/argtable3.h>
-#include "rainmaker_cli_handler.h"
-#include "esp_rmaker_controller.h"
-#include "esp_rmaker_auth_service.h"
+#include "app_node_ctrl.h"
+#include "app_user_api_ready.h"
+#include "app_cli.h"
+#if CONFIG_EXAMPLE_RM_PROVISION_ENABLE
+#include "cli_provision.h"
+#endif
 
 static const char *TAG = "rainmaker_controller_cli";
-static bool is_rainmaker_api_initialized = false;
 
 #define PROMPT_STR              "rainmaker_controller_cli>"
 #define CONSOLE_PRINTF(fmt, ...) printf("%s " fmt, PROMPT_STR, ##__VA_ARGS__)
@@ -43,7 +46,7 @@ static int get_nodes_command_handler(int argc, char **argv)
 {
     char *nodes_list = NULL;
     uint16_t nodes_count = 0;
-    if (rainmaker_cli_handler_get_nodes_list(&nodes_list, &nodes_count) != ESP_OK) {
+    if (app_node_ctrl_get_nodes_list(&nodes_list, &nodes_count) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to get nodes list");
         if (nodes_list) {
             free(nodes_list);
@@ -77,7 +80,7 @@ static int get_node_details_command_handler(int argc, char **argv)
     int ret = ESP_OK;
     char *node_details = NULL;
     int status_code = 0;
-    if (rainmaker_cli_handler_get_node_details(&node_details, &status_code) != ESP_OK) {
+    if (app_node_ctrl_get_node_details(&node_details, &status_code) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to get node details, status code: %d", status_code);
         ret = ESP_FAIL;
     }
@@ -95,7 +98,7 @@ static int get_schedules_command_handler(int argc, char **argv)
         return ESP_FAIL;
     }
     char *node_params = NULL;
-    if (rainmaker_cli_handler_get_node_params(argv[1], &node_params) != ESP_OK) {
+    if (app_node_ctrl_get_node_params(argv[1], &node_params) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to get node params");
         if (node_params) {
             free(node_params);
@@ -141,7 +144,7 @@ static int set_schedules_command_handler(int argc, char **argv)
     }
     int ret = ESP_OK;
     char *response_data = NULL;
-    if (rainmaker_cli_handler_set_node_params(argv[1], argv[2], &response_data) != ESP_OK) {
+    if (app_node_ctrl_set_node_params(argv[1], argv[2], &response_data) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to set node parameters");
         ret = ESP_FAIL;
     }
@@ -160,7 +163,7 @@ static int get_node_config_command_handler(int argc, char **argv)
     }
     char *node_config = NULL;
     int ret = ESP_OK;
-    if (rainmaker_cli_handler_get_node_config(argv[1], &node_config) != ESP_OK) {
+    if (app_node_ctrl_get_node_config(argv[1], &node_config) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to get node config");
         ret = ESP_FAIL;
     }
@@ -178,7 +181,7 @@ static int get_node_status_command_handler(int argc, char **argv)
         return ESP_FAIL;
     }
     bool connection_status = false;
-    if (rainmaker_cli_handler_get_node_connection_status(argv[1], &connection_status) != ESP_OK) {
+    if (app_node_ctrl_get_node_connection_status(argv[1], &connection_status) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to get node connection status");
         return ESP_FAIL;
     }
@@ -194,7 +197,7 @@ static int set_node_params_command_handler(int argc, char **argv)
     }
     char *response_data = NULL;
     int ret = ESP_OK;
-    if (rainmaker_cli_handler_set_node_params(argv[1], argv[2], &response_data) != ESP_OK) {
+    if (app_node_ctrl_set_node_params(argv[1], argv[2], &response_data) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to set node parameters");
         ret = ESP_FAIL;
     }
@@ -213,7 +216,7 @@ static int get_node_params_command_handler(int argc, char **argv)
     }
     char *node_params = NULL;
     int ret = ESP_OK;
-    if (rainmaker_cli_handler_get_node_params(argv[1], &node_params) != ESP_OK) {
+    if (app_node_ctrl_get_node_params(argv[1], &node_params) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to get node params");
         ret = ESP_FAIL;
     }
@@ -232,7 +235,7 @@ static int remove_node_command_handler(int argc, char **argv)
     }
     char *response_data = NULL;
     int ret = ESP_OK;
-    if (rainmaker_cli_handler_remove_node(argv[1], &response_data) != ESP_OK) {
+    if (app_node_ctrl_remove_node(argv[1], &response_data) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to remove node");
         ret = ESP_FAIL;
     }
@@ -246,6 +249,11 @@ static int remove_node_command_handler(int argc, char **argv)
 static int get_heap_status_command_handler(int argc, char **argv)
 {
     CONSOLE_PRINTF("Heap size: %" PRIu32 ", Minimum heap size: %" PRIu32 "\n", esp_get_free_heap_size(), esp_get_minimum_free_heap_size());
+    const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT;
+    multi_heap_info_t dma;
+    heap_caps_get_info(&dma, caps);
+    CONSOLE_PRINTF("Internal DMA heap: free=%zu largest=%zu minimum=%zu\n",
+                   dma.total_free_bytes, dma.largest_free_block, dma.minimum_free_bytes);
     return ESP_OK;
 }
 
@@ -253,33 +261,8 @@ static int get_heap_status_command_handler(int argc, char **argv)
 
 static int app_cli_command_handler(int argc, char **argv)
 {
-    if (!is_rainmaker_api_initialized) {
-        ESP_LOGD(TAG, "Initializing RainMaker API...");
-        char *refresh_token = NULL;
-        if (esp_rmaker_auth_service_get_user_token(&refresh_token) != ESP_OK) {
-            ESP_LOGE(TAG, "Failed to get user token");
-            return ESP_FAIL;
-        }
-        char *base_url = NULL;
-        if (esp_rmaker_auth_service_get_base_url(&base_url) != ESP_OK) {
-            ESP_LOGE(TAG, "Failed to get base URL");
-            if (refresh_token) {
-                free(refresh_token);
-            }
-            return ESP_FAIL;
-        }
-        esp_err_t ret = rainmaker_cli_handler_init(refresh_token, base_url);
-        if (refresh_token) {
-            free(refresh_token);
-        }
-        if (base_url) {
-            free(base_url);
-        }
-        if (ret != ESP_OK) {
-            ESP_LOGE(TAG, "Failed to initialize RainMaker API");
-            return ESP_FAIL;
-        }
-        is_rainmaker_api_initialized = true;
+    if (app_user_api_ensure_ready() != ESP_OK) {
+        return ESP_FAIL;
     }
     if (strcmp(argv[0], CMD_GET_NODES) == 0) {
         return get_nodes_command_handler(argc, argv);
@@ -376,7 +359,7 @@ static void register_set_node_params_commands(void)
 {
     const esp_console_cmd_t cmd = {
         .command = CMD_SET_NODE_PARAMS,
-        .help = "Set node parameters (use single quotes for JSON payload)",
+        .help = "Set node parameters (wrap JSON in double quotes and escape inner quotes)",
         .hint = NULL,
         .func = &app_cli_command_handler,
     };
@@ -416,15 +399,24 @@ static void register_get_heap_status_commands(void)
     ESP_ERROR_CHECK(esp_console_cmd_register(&cmd));
 }
 
-void app_cli_command_init(void)
+void app_cli_init(void)
 {
     esp_console_repl_t *repl = NULL;
     esp_console_repl_config_t repl_config = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
+#if CONFIG_EXAMPLE_RM_PROVISION_ENABLE
+    repl_config.task_stack_size = 12288;
+#else
     repl_config.task_stack_size = 8192;
+#endif
     repl_config.prompt = PROMPT_STR;
     repl_config.max_cmdline_length = 1024;
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    esp_console_dev_usb_serial_jtag_config_t usb_config = ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_console_new_repl_usb_serial_jtag(&usb_config, &repl_config, &repl));
+#else
     esp_console_dev_uart_config_t uart_config = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_console_new_repl_uart(&uart_config, &repl_config, &repl));
+#endif
 
     esp_console_register_help_command();
 
@@ -438,5 +430,8 @@ void app_cli_command_init(void)
     register_get_node_params_commands();
     register_remove_node_commands();
     register_get_heap_status_commands();
+#if CONFIG_EXAMPLE_RM_PROVISION_ENABLE
+    app_cli_provision_register();
+#endif
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
 }

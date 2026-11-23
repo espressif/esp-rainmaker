@@ -1,0 +1,9 @@
+#include "sdkconfig.h"
+
+    .section .rodata.welcome_home,"a",@progbits
+    .balign CONFIG_LV_DRAW_BUF_ALIGN
+    .global welcome_home_rgb565_start
+    .type welcome_home_rgb565_start, @object
+welcome_home_rgb565_start:
+    .incbin "@welcome_image@"
+    .size welcome_home_rgb565_start, . - welcome_home_rgb565_start

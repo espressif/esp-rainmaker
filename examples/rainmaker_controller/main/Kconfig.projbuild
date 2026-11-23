@@ -24,4 +24,154 @@ menu "Example Configuration"
         help
             URL pointing to the README documentation for this example.
             This will be included in the node config if set to a non-empty value.
+
+    config EXAMPLE_RM_UI_ENABLE
+        bool "Enable M5Tab5 touchscreen UI"
+        default y if IDF_TARGET_ESP32P4
+        default n
+        depends on IDF_TARGET_ESP32P4
+        help
+            Build the Material-dark LVGL controller UI for M5Stack Tab5
+            (1280x720). ESP32-P4 in this example means that board: CMake
+            stops the build when M5TAB5_PATH is unset. A plain ESP32-P4
+            board is not a target.
+
+    config EXAMPLE_RM_UI_MATERIAL_ICONS
+        bool "Build with Material Symbols icon fonts (32 px + 64 px)"
+        default y
+        depends on EXAMPLE_RM_UI_ENABLE
+        help
+            Embed the Material Symbols Rounded icon fonts.
+
+    config EXAMPLE_RM_UI_PERSIST_SCREENS
+        bool "Persist Home / Devices / Settings screens across navigations"
+        default y
+        depends on EXAMPLE_RM_UI_ENABLE
+        help
+            Reuse LVGL object trees for Home / Devices / Settings.
+
+    config EXAMPLE_RM_CLI_ENABLE
+        bool "Enable UART CLI"
+        default y
+        help
+            Build the UART REPL (getnodes, getparams, provision, ...).
+            Disable this when a graphical UI (or another front-end) will call
+            app_node_ctrl_* / app_provision_* instead of the console.
+
+    config EXAMPLE_RM_LOCAL_CTRL_ENABLE
+        bool "Prefer LAN local control when the peer is on the same network"
+        default y
+        depends on ENABLE_RM_USER_HELPER_API
+        depends on !ESP_RMAKER_NETWORK_OVER_THREAD
+        depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32C2 || IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C5 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C61 || IDF_TARGET_ESP32P4
+        help
+            For getparams/setparams/getnodeconfig (and schedule commands that
+            reuse them): look up the node_id SRV record on
+            _esp_local_ctrl._tcp and talk HTTP via esp_local_controller.
+            On miss or failure, fall back to the RainMaker User API.
+            Independent of UART CLI. Requires the User API helper and an
+            IPv4 network (not Thread-only). HTTP local control does not
+            select NimBLE central; that stays on the BLE provision option.
+
+    config EXAMPLE_RM_LOCAL_CTRL_MDNS_TIMEOUT_MS
+        int "mDNS browse timeout (ms)"
+        default 500
+        range 100 3000
+        depends on EXAMPLE_RM_LOCAL_CTRL_ENABLE
+        help
+            How long to wait for the node's _esp_local_ctrl._tcp SRV record
+            before falling back to the cloud User API. Keep the HTTP timeout
+            short as well: a peer that accepted setparams and then dropped
+            the response still fails over to the cloud, which applies the
+            same idempotent params again. A warm-task PTR browse also uses
+            this timeout and keeps the last 16 hits for peers whose instance
+            name is not the node id. It refreshes about once a minute, or on
+            the next pass after an SRV miss. Larger homes rely on the
+            SRV-by-node-id path. The user set path only reads that cache. A
+            CLI build runs the browse inline on an SRV miss.
+
+    config EXAMPLE_RM_LOCAL_CTRL_MDNS_MISS_TTL_S
+        int "Skip mDNS after a miss (seconds)"
+        default 60
+        range 0 600
+        depends on EXAMPLE_RM_LOCAL_CTRL_ENABLE
+        help
+            After mDNS does not find a node, skip further browses for this
+            many seconds so cloud-only nodes are not delayed on every
+            getparams/setparams/getnodeconfig. 0 disables the miss cache.
+            This does not cover a node whose params have no Local Control
+            service; that uses EXAMPLE_RM_LOCAL_CTRL_NO_CREDS_TTL_S.
+            A failed cached HTTP URL
+            still triggers a fresh mDNS browse.
+
+    config EXAMPLE_RM_LOCAL_CTRL_NO_CREDS_TTL_S
+        int "Skip cloud params after no Local Control service (seconds)"
+        default 300
+        range 0 3600
+        depends on EXAMPLE_RM_LOCAL_CTRL_ENABLE
+        help
+            After a cloud params read shows no Local Control service, do not
+            repeat that GET for this many seconds. Used when the node-list
+            cache does not already know the node (CLI builds). The UI build
+            reads POP and Type from that cache and does not poll. 0 disables
+            this negative cache. Independent of the mDNS miss timer.
+
+    config EXAMPLE_RM_LOCAL_CTRL_HTTP_TIMEOUT_MS
+        int "Local HTTP client timeout (ms)"
+        default 2500
+        range 500 15000
+        depends on EXAMPLE_RM_LOCAL_CTRL_ENABLE
+        help
+            Timeout for each local-ctrl HTTP request. Allow time for the
+            peer to compute its Sec2 handshake response. If the peer
+            applied a write before the timeout, cloud fallback may set
+            the same value again.
+
+    config EXAMPLE_RM_LOCAL_CTRL_MAX_SESSIONS
+        int "Simultaneous local-control HTTP sessions"
+        default 4
+        range 1 8
+        depends on EXAMPLE_RM_LOCAL_CTRL_ENABLE
+        help
+            How many device HTTP sessions to keep open. This is a socket
+            cap, not how many nodes can be controlled offline: POP and Type
+            for every node come from the node-list cache. A Sec2 handshake
+            is two HTTP exchanges, each bounded by the HTTP timeout above.
+            Each open session keeps one HTTP client and
+            a protocomm security context. When all slots are occupied, a
+            request for another node falls back to the cloud. The Tab5 warm
+            task closes sessions idle for 180 s. CLI builds reconnect an idle
+            session when its node is used again.
+
+    config EXAMPLE_RM_PROVISION_ENABLE
+        bool "Enable BLE provision of other RainMaker devices"
+        default y if EXAMPLE_RM_UI_ENABLE
+        default n
+        depends on BT_NIMBLE_ENABLED
+        depends on ENABLE_RM_USER_HELPER_API
+        depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32C2 || IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C5 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C61 || IDF_TARGET_ESP32P4
+        select BT_NIMBLE_ROLE_CENTRAL
+        select BT_NIMBLE_ROLE_OBSERVER
+        select NETWORK_PROV_KEEP_BLE_ON_AFTER_PROV
+        help
+            Build the BLE provision application (scan/connect, Assisted
+            Claiming, user-node binding, Wi-Fi credentials). UART `provision`
+            is registered only when EXAMPLE_RM_CLI_ENABLE is also set.
+            A UI can call app_provision_run() without the CLI.
+
+    config EXAMPLE_RM_PROVISION_SCAN_TIMEOUT_MS
+        int "BLE scan timeout for provision (ms)"
+        default 5000
+        range 3000 60000
+        depends on EXAMPLE_RM_PROVISION_ENABLE
+        help
+            How long to actively scan for BLE provisioning peers.
+
+    config EXAMPLE_RM_PROVISION_NAME_PREFIX
+        string "Default BLE name prefix filter"
+        default "PROV_"
+        depends on EXAMPLE_RM_PROVISION_ENABLE
+        help
+            Default device-name prefix when `provision` is run without --prefix.
+
 endmenu
