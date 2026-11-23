@@ -55,6 +55,22 @@ typedef enum {
 esp_err_t app_rmaker_user_helper_api_get_user_id(char **user_id);
 
 /**
+ * @brief Profile fields returned by GET /v1/user (or user2).
+ *
+ * Strings are heap-allocated when present, NULL when absent.
+ * Free via app_rmaker_user_helper_api_user_info_free().
+ */
+typedef struct {
+    char *user_id;
+    char *user_name;
+    char *name;
+    char *picture_url;
+} app_rmaker_user_info_t;
+
+esp_err_t app_rmaker_user_helper_api_get_user_info(app_rmaker_user_info_t *out);
+void app_rmaker_user_helper_api_user_info_free(app_rmaker_user_info_t *info);
+
+/**
  * @brief Helper function to get nodes list associated with the account.
  *
  * This function retrieves all nodes (devices) associated with the RainMaker account.
@@ -206,6 +222,47 @@ esp_err_t app_rmaker_user_helper_api_get_node_mapping_status(const char *request
  *     - Error code otherwise
  */
 esp_err_t app_rmaker_user_helper_api_get_node_connection_status(const char *node_id, bool *connection_status);
+
+/**
+ * @brief Initiate challenge-response user-node mapping.
+ *
+ * POST user/nodes/mapping/initiate → challenge + request_id.
+ * Caller must free both strings on success.
+ */
+esp_err_t app_rmaker_user_helper_api_mapping_initiate(char **challenge, char **request_id);
+
+/**
+ * @brief Verify challenge-response user-node mapping.
+ *
+ * POST user/nodes/mapping/verify with request_id, hex challenge_response, node_id.
+ */
+esp_err_t app_rmaker_user_helper_api_mapping_verify(const char *request_id,
+                                                    const char *challenge_response,
+                                                    const char *node_id);
+
+/**
+ * @brief Set Claiming Service base URL (optional).
+ *
+ * Overrides CONFIG_RM_USER_CLAIM_SERVICE_BASE_URL. Pass NULL to revert to the
+ * Kconfig default. Uses a dedicated HTTP client (not the User API session).
+ */
+esp_err_t app_rmaker_user_helper_api_set_claim_base_url(const char *base_url);
+
+/**
+ * @brief POST claim/initiate to the Claiming Service.
+ *
+ * @param payload JSON from the device (ClaimStart), e.g. {"mac_addr":"...","platform":"..."}
+ * @param response_data Response body (typically {"node_id":"..."}), caller must free
+ */
+esp_err_t app_rmaker_user_helper_api_claim_initiate(const char *payload, char **response_data);
+
+/**
+ * @brief POST claim/verify to the Claiming Service.
+ *
+ * @param payload JSON CSR payload from the device (ClaimInit)
+ * @param response_data Certificate JSON for ClaimVerify, caller must free
+ */
+esp_err_t app_rmaker_user_helper_api_claim_verify(const char *payload, char **response_data);
 #endif
 
 #ifdef __cplusplus

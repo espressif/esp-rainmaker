@@ -13,14 +13,12 @@ CONFIG_PARTITION_TABLE_OFFSET=0xc000
 
 # mbedtls
 CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
-CONFIG_MBEDTLS_DYNAMIC_FREE_PEER_CERT=y
 CONFIG_MBEDTLS_DYNAMIC_FREE_CONFIG_DATA=y
 CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=n
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
 
 # For BLE Provisioning using NimBLE stack (Not applicable for ESP32-S2)
 CONFIG_BT_ENABLED=y
-CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
 CONFIG_BT_NIMBLE_ENABLED=y
 
 # Temporary Fix for Timer Overflows
@@ -45,3 +43,21 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 CONFIG_ESP_INSIGHTS_TRANSPORT_MQTT=y
 
 CONFIG_ENABLE_RM_USER_HELPER_API=y
+CONFIG_RM_USER_CLAIM_SERVICE_BASE_URL="https://esp-claiming.rainmaker.espressif.com"
+CONFIG_RM_USER_HTTP_TIMEOUT_MS=10000
+
+# UART CLI (disable for a UI-only front-end)
+CONFIG_EXAMPLE_RM_CLI_ENABLE=y
+
+# Prefer LAN local control (esp_local_controller) when the peer is on mDNS
+CONFIG_EXAMPLE_RM_LOCAL_CTRL_ENABLE=y
+CONFIG_EXAMPLE_RM_LOCAL_CTRL_MAX_SESSIONS=4
+
+# BLE central/observer and KEEP_BLE_ON_AFTER_PROV are selected by
+# CONFIG_EXAMPLE_RM_PROVISION_ENABLE. Default is on only for the Tab5 UI
+# (see sdkconfig.defaults.esp32p4). Do not force the option here.
+# IDF defaults the two NimBLE roles on. With provision off they would still
+# link the protocomm_ext central transport. Provision selects them again
+# when that option is enabled.
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
