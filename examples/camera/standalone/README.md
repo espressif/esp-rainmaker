@@ -6,7 +6,7 @@ This example demonstrates how to build a smart camera using ESP chipsets with AW
 
 ## Prerequisites
 
-- IDF version: release/v5.5 (v5.5.x)
+- IDF version: v5.5.x. For ESP32-P4 boards use the v5.5.5 tag (see the note below the board table).
 - ESP32-P4, ESP-S3, or other ESP32 variants
     - We recommend using ESP32-P4 or ESP-S3 as they have better camera support and hence live streaming is possible
     - For other chipsets, file based streaming is provided
@@ -67,6 +67,25 @@ already-generated `sdkconfig`:
 | ESP32-P4-Function-EV v1.2 | `sdkconfig.defaults.p4_function_ev_board_v12.esp32p4` | external C6 (ESP-Prog) |
 | ESP32-P4-Function-EV v1.6 | `sdkconfig.defaults.p4_function_ev_board_v16.esp32p4` | external C6 (ESP-Prog) |
 | ESP32-P4 + C5 core board | `sdkconfig.defaults.p4_c5_core_board.esp32p4` | on-board C5, flashed in-system |
+
+**ESP32-P4-EYE or ESP32-P4X-EYE?** Launchpad lists both images under ESP32-P4. They
+differ in the P4 silicon revision they boot on:
+
+- `p4_eye`: revisions before v3 (v1.x and earlier).
+- `p4x_eye`: revision v3.1 and later.
+
+The revision is in the chip line esptool prints when it connects, and that Launchpad
+shows in its console: `Chip type: ESP32-P4 (revision v3.1)` (esptool v5) or
+`Chip is ESP32-P4 (revision v3.1)` (v4). `esptool.py chip_id` prints it too.
+
+The wrong image does no harm. The bootloader stops with
+`chip revision check failed. Required >= v3.1, found v1.3.` (or `Required <= ...`).
+Flash the other one.
+
+**ESP32-P4 boards: build with ESP-IDF v5.5.5.** Later v5.5 releases, including v5.5.6
+and `release/v5.5`, and every v6.x release so far reject the RAW input of these
+sensors in the CSI driver. The node then builds and provisions but streams no video.
+Use the v5.5.5 tag until a release has the CSI driver fix.
 
 ```bash
     # e.g. ESP32-P4-EYE
