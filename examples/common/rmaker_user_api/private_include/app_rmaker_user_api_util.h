@@ -6,7 +6,10 @@
 
 #pragma once
 
+#include <stdbool.h>
+
 #include <string.h>
+#include <esp_err.h>
 #include <esp_heap_caps.h>
 #include <sdkconfig.h>
 
@@ -33,6 +36,15 @@ char *app_rmaker_user_api_safe_strdup(const char *str);
  * @brief User API safe string free helper
  */
 void app_rmaker_user_api_safe_free(char **ptr);
+
+bool app_rmaker_user_api_is_initialized(void);
+
+/**
+ * @brief Copy the access token stored by app_rmaker_user_api_login().
+ *
+ * Caller frees with app_rmaker_user_api_safe_free(). Does not perform login.
+ */
+esp_err_t app_rmaker_user_api_copy_access_token(char **access_token);
 
 #ifdef __cplusplus
 }

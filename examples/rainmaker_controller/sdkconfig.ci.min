@@ -1,0 +1,6 @@
+# CI: controller with the three optional front-ends off.
+# Confirms the example still builds as a plain RainMaker node when UART CLI,
+# LAN local control, and BLE provision of peers are disabled.
+CONFIG_EXAMPLE_RM_CLI_ENABLE=n
+CONFIG_EXAMPLE_RM_LOCAL_CTRL_ENABLE=n
+CONFIG_EXAMPLE_RM_PROVISION_ENABLE=n

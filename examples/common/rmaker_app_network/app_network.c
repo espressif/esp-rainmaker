@@ -66,6 +66,11 @@ static EventGroupHandle_t network_event_group;
 
 #define POP_STR_SIZE    9
 static esp_timer_handle_t prov_stop_timer;
+/* Preserve an init failure and return it from app_network_start(). Network
+ * bring-up can fail transiently on hosted targets; aborting from
+ * app_network_init() makes the UI controller reboot-loop instead of showing
+ * an actionable offline state. */
+static esp_err_t network_init_err = ESP_OK;
 /* Timeout period in minutes */
 #define APP_NETWORK_PROV_TIMEOUT_PERIOD   CONFIG_APP_NETWORK_PROV_TIMEOUT_PERIOD
 /* Autofetch period in micro-seconds */
@@ -571,6 +576,8 @@ bool app_network_provides_network(void)
 
 void app_network_init()
 {
+    network_init_err = ESP_OK;
+
     /* Initialize the event loop, if not done already. */
     esp_err_t err = esp_event_loop_create_default();
     /* If the default event loop is already initialized, we get ESP_ERR_INVALID_STATE */
@@ -583,7 +590,13 @@ void app_network_init()
         }
     }
 #ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI
-    ESP_ERROR_CHECK(app_wifi_internal_init());
+    err = app_wifi_internal_init();
+    if (err != ESP_OK) {
+        network_init_err = err;
+        ESP_LOGE(TAG, "Wi-Fi initialization failed: %s",
+                 esp_err_to_name(err));
+        return;
+    }
 #endif
 #ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_THREAD
     ESP_ERROR_CHECK(thread_init());
@@ -631,6 +644,12 @@ esp_err_t app_network_start_timer(void)
 
 esp_err_t app_network_start(app_network_pop_type_t pop_type)
 {
+    if (network_init_err != ESP_OK) {
+        ESP_LOGE(TAG, "Network stack is unavailable: %s",
+                 esp_err_to_name(network_init_err));
+        return network_init_err;
+    }
+
     /* Cache the pop_type for later use by app_network_get_device_pop_default() */
     s_cached_pop_type = pop_type;
     s_pop_type_cached = true;

@@ -5,7 +5,7 @@ C client for the [Espressif RainMaker](https://rainmaker.espressif.com/) cloud A
 ## Overview
 
 - **Core API** (`app_rmaker_user_api.h`): Initialize with refresh token or username/password, then call any RainMaker User API via `app_rmaker_user_api_generic()` with a request config (type, name, version, query params, payload). Handles API version resolution, login, access token, and optional persistent HTTP connection.
-- **Helper API** (`app_rmaker_user_helper_api.h`): Optional wrapper layer. When `CONFIG_ENABLE_RM_USER_HELPER_API` is enabled, provides direct functions for user ID, nodes list, node config/params, set params, groups (get/create/delete/operate nodes), node mapping (add/remove, status), and node connection status. Callers get simple C types or JSON strings; no need to build query params or parse raw responses for these operations.
+- **Helper API** (`app_rmaker_user_helper_api.h`): Optional wrapper layer. When `CONFIG_ENABLE_RM_USER_HELPER_API` is enabled, provides direct functions for user ID, nodes list, node config/params, set params, groups (get/create/delete/operate nodes), node mapping (add/remove, status), node connection status, challenge-response mapping, and Claiming Service (`claim/initiate`, `claim/verify`). Callers get simple C types or JSON strings; no need to build query params or parse raw responses for these operations.
 
 ## Features
 
@@ -14,7 +14,7 @@ C client for the [Espressif RainMaker](https://rainmaker.espressif.com/) cloud A
 - **Request execution**: GET, POST, PUT, DELETE with configurable URL, query params, and JSON or form payload.
 - **Optional persistent connection**: Reuse a single HTTP connection for multiple requests on all supported ESP-IDF versions when enabled in Kconfig and per request. A dropped connection is reopened automatically.
 - **Login callbacks**: Optional success/failure callbacks for login (e.g. for UI or logging).
-- **Helper API** (optional): User ID, nodes list/count, node config, get/set node params, get/create/delete group, add/remove nodes to group, node mapping (add/remove, get status), node connection status.
+- **Helper API** (optional): User ID, nodes list/count, node config, get/set node params, get/create/delete group, add/remove nodes to group, node mapping (add/remove, get status), node connection status, Claiming Service initiate/verify (dedicated `esp_http_client`, not the User API session).
 
 ## Requirements
 
@@ -30,6 +30,7 @@ C client for the [Espressif RainMaker](https://rainmaker.espressif.com/) cloud A
 | Option | Description |
 |--------|-------------|
 | `CONFIG_ENABLE_RM_USER_HELPER_API` | Enable the helper API layer (`app_rmaker_user_helper_api.h`). When disabled, only the core API and `app_rmaker_user_api_generic()` are available. |
+| `CONFIG_RM_USER_CLAIM_SERVICE_BASE_URL` | Claiming Service host for helper `claim/initiate` and `claim/verify` (default `https://esp-claiming.rainmaker.espressif.com`). Implemented in a separate HTTP client. |
 
 ### Example configuration
 
@@ -152,6 +153,11 @@ app_rmaker_user_api_deinit();
 | `app_rmaker_user_helper_api_set_node_mapping()` | Add or remove node mapping (secret_key not required for remove). |
 | `app_rmaker_user_helper_api_get_node_mapping_status()` | Get node mapping status by request_id. |
 | `app_rmaker_user_helper_api_get_node_connection_status()` | Get node connection status (online/offline). |
+| `app_rmaker_user_helper_api_mapping_initiate()` | Challenge-response mapping initiate (caller must free challenge and request_id). |
+| `app_rmaker_user_helper_api_mapping_verify()` | Challenge-response mapping verify. |
+| `app_rmaker_user_helper_api_set_claim_base_url()` | Optional Claiming Service base URL override. |
+| `app_rmaker_user_helper_api_claim_initiate()` | POST `claim/initiate` (caller must free response). |
+| `app_rmaker_user_helper_api_claim_verify()` | POST `claim/verify` (caller must free response). |
 
 ## Example
 

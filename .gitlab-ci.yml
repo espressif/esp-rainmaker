@@ -415,6 +415,48 @@ build_rainmaker_controller:
     EXAMPLE_TARGETS: "esp32s3"
     EXAMPLES: "rainmaker_controller"
 
+# Same S3 image with UART CLI, LAN local control, and BLE provision of peers
+# turned off. The overlay takes precedence over sdkconfig.defaults.
+build_rainmaker_controller_min:
+  extends: .build_template
+  image: espressif/idf:release-v5.4
+  variables:
+    EXAMPLE_TARGETS: "esp32s3"
+    EXAMPLES: "rainmaker_controller"
+  script:
+    - |
+      for EXAMPLE in $EXAMPLES; do
+        cd $CI_PROJECT_DIR/examples/$EXAMPLE
+        echo Building $EXAMPLE with CLI, local control, and peer provision off
+        for TARGET in $EXAMPLE_TARGETS; do
+          echo Building for $TARGET
+          rm -rf managed_components dependencies.lock build sdkconfig sdkconfig.old
+          export SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.min"
+          idf.py set-target $TARGET
+          idf.py build
+        done
+      done
+
+# M5Stack Tab5 UI. ESP32-P4 needs IDF v5.5 and the Tab5 BSP, which is not in
+# this repo. CMake fails the P4 configure if M5TAB5_PATH is unset.
+build_rainmaker_controller_tab5:
+  extends: .build_template
+  image: espressif/idf:v5.5.5
+  variables:
+    # Third-party Tab5 / LVGL warnings are demoted per directory in
+    # examples/rainmaker_controller/CMakeLists.txt. This job keeps the
+    # template PEDANTIC_FLAGS so the example sources stay strict.
+    EXAMPLE_TARGETS: "esp32p4"
+    EXAMPLES: "rainmaker_controller"
+    M5TAB5_REV: "68b19d37fbf9cefd5f256992f5dca34794c62ab4"
+  script:
+    - git init "$CI_PROJECT_DIR/M5Tab5-UserDemo"
+    - git -C "$CI_PROJECT_DIR/M5Tab5-UserDemo" remote add origin https://github.com/m5stack/M5Tab5-UserDemo.git
+    - git -C "$CI_PROJECT_DIR/M5Tab5-UserDemo" fetch --depth 1 origin "$M5TAB5_REV"
+    - git -C "$CI_PROJECT_DIR/M5Tab5-UserDemo" checkout FETCH_HEAD
+    - export M5TAB5_PATH="$CI_PROJECT_DIR/M5Tab5-UserDemo"
+    - *build_all_examples
+
 .unit_test_with_claiming_template:
   image: espressif/idf:release-v5.5
   stage: test

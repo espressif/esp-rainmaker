@@ -1,0 +1,207 @@
+CONFIG_IDF_TARGET="esp32p4"
+
+# Shipping M5Tab5 boards use ESP32-P4 rev v1.x. IDF 5.5 defaults to
+# rev >= 3.1 (ECO5), whose bootloader is rejected by v1.3 silicon.
+# v1.x and v3.x images are mutually exclusive.
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_100=y
+
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_tab5.csv"
+
+CONFIG_EXAMPLE_RM_UI_ENABLE=y
+CONFIG_EXAMPLE_RM_CLI_ENABLE=y
+CONFIG_EXAMPLE_RM_LOCAL_CTRL_ENABLE=y
+CONFIG_EXAMPLE_RM_PROVISION_ENABLE=y
+CONFIG_ESP_RMAKER_ASSISTED_CLAIM=y
+CONFIG_ESP_RMAKER_ENABLE_CHALLENGE_RESPONSE=y
+
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+CONFIG_CACHE_L2_CACHE_256KB=y
+CONFIG_CACHE_L2_CACHE_LINE_128B=y
+
+CONFIG_FREERTOS_HZ=1000
+
+# The Tab5 CLI and logs use the ESP32-P4 USB Serial/JTAG port.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# Allow extra time for User API requests and peer Sec2 handshakes on Tab5.
+CONFIG_RM_USER_HTTP_TIMEOUT_MS=10000
+CONFIG_EXAMPLE_RM_LOCAL_CTRL_HTTP_TIMEOUT_MS=5000
+
+# LVGL
+CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_USE_LOG=y
+CONFIG_LV_LOG_PRINTF=y
+CONFIG_LV_ATTRIBUTE_FAST_MEM_USE_IRAM=y
+CONFIG_LVGL_PORT_ENABLE_PPA=y
+CONFIG_LV_FONT_MONTSERRAT_16=y
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_24=y
+CONFIG_LV_FONT_MONTSERRAT_32=y
+CONFIG_LV_FONT_MONTSERRAT_48=y
+CONFIG_LV_USE_QRCODE=y
+# 60 Hz indev poll + render tick (LVGL default 33 ms = 30 Hz). Halves the
+# worst-case wait between finger-up and the tick that dispatches the
+# click event, which the user perceives as the press-feedback lingering
+# after release.
+CONFIG_LV_DEF_REFR_PERIOD=16
+# Route LVGL's lv_malloc() through clib malloc (i.e. ESP-IDF's
+# heap_caps_malloc) instead of LVGL's builtin TLSF pool. The builtin
+# pool is a fixed-size internal-SRAM array (default 64 KB), which can't
+# hold Home + Devices + Settings simultaneously — observed as
+# `lv_obj_allocate_spec_attr ... Out of memory` even with the system
+# heap >50 % free, because the LVGL pool and the system heap are
+# independent. clib malloc has no fixed cap and pulls from PSRAM via
+# heap_caps as needed.
+CONFIG_LV_USE_BUILTIN_MALLOC=n
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_USE_SNAPSHOT=y
+CONFIG_LV_GRADIENT_MAX_STOPS=8
+
+CONFIG_IDF_EXPERIMENTAL_FEATURES=y
+
+# FatFs: long filenames for screenshot names + immediate sync on
+# close. Without IMMEDIATE_FSYNC, fclose only flushes the file's data
+# block — the directory entry + FAT table updates sit in FatFs's
+# sector cache until volume unmount, so hot-pulling the SD card
+# (the only realistic Tab5 workflow) loses those metadata blocks and
+# the files vanish from the host's ls output despite a successful
+# write. The earlier concern (overwhelming the card during multi-MB
+# BMP writes) no longer applies — captures land as ~50–70 KB JPEGs.
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_IMMEDIATE_FSYNC=y
+
+# Force esp_codec_dev to use the new i2c_master driver. Otherwise its default
+# (CODEC_I2C_BACKWARD_COMPATIBLE=y) links the legacy driver/i2c.h, whose
+# __attribute__((constructor)) aborts at boot when the new driver is also in.
+# CONFIG_CODEC_I2C_BACKWARD_COMPATIBLE is not set
+
+# ============================================================================
+# Connectivity: Wi-Fi via esp_wifi_remote -> esp-hosted 2.x -> ESP32-C6 / SDIO.
+# Pin wiring matches Tab5 hardware (same as M5Tab5-UserDemo).
+# ============================================================================
+
+# esp_wifi_remote routes esp_wifi_* calls to the C6 over hosted/SDIO.
+CONFIG_ESP_WIFI_REMOTE_ENABLED=y
+CONFIG_ESP_WIFI_REMOTE_LIBRARY_HOSTED=y
+CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y
+CONFIG_ESP_HOSTED_SDIO_SLOT_1=y
+CONFIG_ESP_HOSTED_SDIO_4_BIT_BUS=y
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_CMD_SLOT_1=13
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_CLK_SLOT_1=12
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D0_SLOT_1=11
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D1_4BIT_BUS_SLOT_1=10
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D2_4BIT_BUS_SLOT_1=9
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D3_4BIT_BUS_SLOT_1=8
+CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE=15
+CONFIG_ESP_HOSTED_SDIO_RESET_ACTIVE_LOW=y
+CONFIG_ESP_SDIO_OPTIMIZATION_RX_STREAMING_MODE=y
+
+# Shrink SDIO TX/RX queues from the default 20+20 to 5+5. The hosted SDIO
+# mempool is allocated strictly from internal DMA-capable SRAM. With NimBLE
+# + LVGL competing for internal SRAM, the default queue sizes abort
+# sdio_mempool_create. 5+5 is enough for the RainMaker control plane.
+CONFIG_ESP_SDIO_TX_Q_SIZE=5
+CONFIG_ESP_SDIO_RX_Q_SIZE=5
+
+# Move NimBLE host buffers to PSRAM, freeing internal SRAM for the SDIO
+# mempool and Wi-Fi/lwIP DMA buffers. NimBLE is provisioning-only here, so
+# the slight latency cost from PSRAM reads is fine.
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+
+# Put ordinary malloc allocations in PSRAM first to preserve internal
+# DMA blocks during tab changes and BLE provisioning. Keep 64 KB reserved
+# for allocations that require internal memory.
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM=y
+CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
+CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
+CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y
+
+# Disable IDF's "isolate all GPIOs in sleep state" workaround. Default y in
+# recent IDF, but it logs "Configure to isolate all GPIO pins in sleep
+# state" / "Enable automatic switching of GPIO sleep configuration" early
+# in boot and can disturb active SDIO pins (8..13, 15) — UserDemo (which
+# brings up the C6 over hosted successfully) keeps this OFF. Match that.
+# CONFIG_ESP_SLEEP_GPIO_RESET_WORKAROUND is not set
+
+# ============================================================================
+# esp-hosted 2.x probes the already-running C6 first and resets it only when
+# needed. This is the policy validated with the Tab5 factory C6 firmware.
+# ============================================================================
+# CONFIG_ESP_HOSTED_SLAVE_RESET_ON_EVERY_HOST_BOOTUP is not set
+CONFIG_ESP_HOSTED_SLAVE_RESET_ONLY_IF_NECESSARY=y
+# CONFIG_ESP_HOSTED_HOST_RESTART_NO_COMMUNICATION_WITH_SLAVE is not set
+
+# ============================================================================
+# RainMaker controller node configuration. Mirrors the rainmaker_controller
+# example. Assisted claim is what auto-generates the random PoP bytes in
+# fctry on first boot, so POP_TYPE_RANDOM works without `rainmaker.py claim`.
+# ============================================================================
+CONFIG_ESP_RMAKER_ASSISTED_CLAIM=y
+CONFIG_ESP_RMAKER_USER_ID_CHECK=y
+CONFIG_ESP_RMAKER_LOCAL_CTRL_AUTO_ENABLE=y
+CONFIG_ESP_RMAKER_LOCAL_CTRL_SECURITY_1=y
+CONFIG_ESP_RMAKER_CONSOLE_PARAM_CMDS_ENABLE=y
+CONFIG_ENABLE_RM_USER_HELPER_API=y
+# Application rollback so OTA failures revert to the previous slot.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# ESP Insights uses MQTT (already up via RainMaker).
+CONFIG_ESP_INSIGHTS_TRANSPORT_MQTT=y
+CONFIG_ESP_RMAKER_DEF_TIMEZONE="Asia/Kolkata"
+# Bigger main task / FreeRTOS timer stack — RainMaker init does a fair bit.
+CONFIG_FREERTOS_TIMER_TASK_STACK_DEPTH=3120
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# ============================================================================
+# Bluetooth: NimBLE host on P4, HCI over esp-hosted to the C6 controller.
+# Required for RainMaker BLE provisioning (rmaker_app_network).
+# ============================================================================
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+# UART HCI off — NimBLE talks HCI over hosted VHCI to the C6.
+CONFIG_BT_NIMBLE_TRANSPORT_UART=n
+# Bind NimBLE HCI to the C6 controller through hosted VHCI.
+CONFIG_ESP_HOSTED_ENABLE_BT_NIMBLE=y
+CONFIG_ESP_HOSTED_NIMBLE_HCI_VHCI=y
+
+# ============================================================================
+# mbedTLS: dynamic buffers (RainMaker MQTT/TLS over Wi-Fi).
+# ============================================================================
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+CONFIG_MBEDTLS_DYNAMIC_FREE_CONFIG_DATA=y
+CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=n
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
+# Allocate mbedTLS buffers from PSRAM. The default INTERNAL_MEM_ALLOC
+# pins all TLS scratch (incl. the 16 KB IN content buffer) to internal
+# SRAM, which fails on User-API refresh once LVGL + UI have eaten the
+# largest contiguous block. P4 PSRAM is plenty for these buffers.
+# Hardware AES then DMA-copies those PSRAM buffers and allocates the
+# descriptor array from internal DMA memory. That is the
+# "Failed to allocate memory for the array of DMA descriptors" failure
+# once internal SRAM is tight, so AES/GCM stay in software and use the
+# same PSRAM allocator.
+CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC=n
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+CONFIG_MBEDTLS_HARDWARE_AES=n
+CONFIG_MBEDTLS_HARDWARE_GCM=n
+CONFIG_MBEDTLS_AES_USE_INTERRUPT=n
+
+# Route Name-param writes to our device write_cb (default y handles them
+# internally; we want the live UI rename hook).
+CONFIG_RMAKER_NAME_PARAM_CB=y
+
+# ============================================================================
+# Partition table: switch to rainmaker layout (NVS / fctry / OTA / spiffs).
+# ============================================================================
+CONFIG_PARTITION_TABLE_OFFSET=0x10000

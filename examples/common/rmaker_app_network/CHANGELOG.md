@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.5.1]
+
+### Fixed
+- Wi-Fi init on hosted targets (ESP32-P4 + onboard ESP32-C6) retries `esp_wifi_init` instead of panicking when the SDIO RPC path is not ready yet.
+- `app_network_init()` stores that error and `app_network_start()` returns it, instead of continuing after a failed init.
+
 ## [1.5.0]
 
 ### Added

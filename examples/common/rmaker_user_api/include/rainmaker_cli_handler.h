@@ -4,13 +4,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/* RainMaker CLI handler API (User API wrapper) */
+/* RainMaker CLI handler API: thin wrapper over the RainMaker User Helper API
+ * for the common controller-style operations (list nodes, get/set params,
+ * schedules, remove node, etc.). Used by the controller examples and any
+ * other application that wants to drive nodes via the RainMaker cloud REST
+ * APIs. Requires CONFIG_ENABLE_RM_USER_HELPER_API.
+ */
 
 #pragma once
 
 #include <stdint.h>
 #include <stdbool.h>
 #include <esp_err.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Initialize the RainMaker CLI handler
@@ -100,3 +109,7 @@ esp_err_t rainmaker_cli_handler_get_node_connection_status(const char *node_id, 
  *     - Error code otherwise
  */
 esp_err_t rainmaker_cli_handler_remove_node(const char *node_id, char **response_data);
+
+#ifdef __cplusplus
+}
+#endif

@@ -15,6 +15,14 @@ menu "RainMaker User API Configuration"
             Enable helper C APIs for common User API handling so that creating the HTTP requests and parsing the responses can be avoided.
             Refer the header file for more info.
 
+    config RM_USER_CLAIM_SERVICE_BASE_URL
+        string "ESP RainMaker Claiming Service Base URL"
+        depends on ENABLE_RM_USER_HELPER_API
+        default "https://esp-claiming.rainmaker.espressif.com"
+        help
+            Base URL for claim/initiate and claim/verify. These requests use a
+            dedicated HTTP client and do not reuse the User API session.
+
     config RM_USER_HTTP_TX_BUFFER_SIZE
         int "HTTP TX Buffer Size"
         range 2048 16384
@@ -22,9 +30,18 @@ menu "RainMaker User API Configuration"
         help
             Set the buffer size, in bytes, for the HTTP request line and headers,
             including the access token in the Authorization header.
-            If the buffer is too small to hold them, every authenticated User API
-            call fails with a timeout. Request bodies are written separately and
-            are not limited by this buffer. Increase this value for longer access
-            tokens, at the cost of higher heap usage per HTTP client.
+            The User API and Claiming Service both use this value. A buffer that
+            is too small for the headers can cause authenticated requests to time
+            out. Request bodies are written separately and are not limited by
+            this buffer. Increase this value for longer access tokens, at the
+            cost of higher heap usage per HTTP client.
+
+    config RM_USER_HTTP_TIMEOUT_MS
+        int "User API HTTP timeout (ms)"
+        range 1000 60000
+        default 5000
+        help
+            Network timeout for RainMaker User API HTTP clients. Connection
+            attempts and response reads use this timeout independently.
 
 endmenu

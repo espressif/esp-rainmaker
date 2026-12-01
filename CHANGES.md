@@ -1,5 +1,12 @@
 # Changes
 
+## 20-Nov-2026: rainmaker_controller: LAN local control, BLE provisioning of other devices, M5Stack Tab5 UI
+
+- `get_node_connection_status()` now asks for `node_details=true`. If the node is not listed yet, the helper returns success with `connected=false` instead of `ESP_ERR_INVALID_RESPONSE`.
+- The node-list cache keeps each node's Local Control POP and Type. Scene activation and group writes stay on the cloud.
+- Assisted Claiming uses the access token already obtained from the configured User API host. It does not send the refresh token to the default `api.rainmaker.espressif.com` login endpoint.
+- See [rmaker_user_api CHANGELOG v1.3.0](examples/common/rmaker_user_api/CHANGELOG.md).
+
 ## 19-Nov-2026: BLE Local Control After Provisioning
 
 - BLE local control was available only during provisioning. `rmaker_app_network` now has

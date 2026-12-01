@@ -126,7 +126,7 @@ esp_err_t app_rmaker_user_api_login(void);
 /**
  * @brief Register a callback for login failure. Registering the callback is optional; if not registered, login failure will be ignored.
  *
- * This function registers a callback for login failure. The callback will be called when login fails.
+ * The callback runs after the User API releases its request mutex.
  *
  * @param callback The callback function
  * @return esp_err_t
@@ -138,7 +138,7 @@ esp_err_t app_rmaker_user_api_register_login_failure_callback(app_rmaker_user_ap
 /**
  * @brief Register a callback for login success. Registering the callback is optional; if not registered, login success will be ignored.
  *
- * This function registers a callback for login success. The callback will be called when login succeeds.
+ * The callback runs after the User API releases its request mutex.
  *
  * @param callback The callback function
  * @return esp_err_t
@@ -154,7 +154,8 @@ esp_err_t app_rmaker_user_api_register_login_success_callback(app_rmaker_user_ap
  * API type, name, version, query params and payload should be set in request config.
  * Can refer to https://swaggerapis.rainmaker.espressif.com/ for API reference details.
  * When the function returns ESP_OK, it only means the API was executed successfully; the status code may not be 200, so the caller should check the status code.
- * When an error code is returned, the response data is not valid and the caller should not use it.
+ * If re-login after a 401 fails, the original 401 and its response body are returned with ESP_OK.
+ * When an error code is returned, status_code is zero and response_data is NULL.
  *
  * @param request_config The request configuration
  * @param status_code Pointer to store status code
