@@ -1,3 +1,9 @@
+## v1.3.1 - 2026-12-02
+
+### Bug Fixes
+
+* Build on ESP-IDF v6.0: cJSON comes from `espressif/cjson` instead of the `json` component, which IDF v6.0 removed.
+
 ## v1.3.0 - 2026-10-15
 
 ### Enhancements

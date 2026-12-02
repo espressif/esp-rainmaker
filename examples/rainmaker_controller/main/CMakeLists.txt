@@ -61,7 +61,6 @@ set(priv_req
     protobuf-c
     rmaker_app_network
     console
-    json
     mdns
     esp_http_client
 )

@@ -1,5 +1,5 @@
 ## IDF Component Manager Manifest File
-version: "1.3.0"
+version: "1.3.1"
 description: The RainMaker User API used for interacting with the ESP RainMaker cloud backend with HTTP REST APIs to establish client to cloud communication.
 url: https://github.com/espressif/esp-rainmaker/tree/master/examples/common/rmaker_user_api
 repository: https://github.com/espressif/esp-rainmaker.git
@@ -12,4 +12,4 @@ dependencies:
   espressif/esp_rainmaker:
     version: ">=1.10.1"
   ## cJSON moved out of core IDF in v6.0; pull it from the registry.
-  espressif/cjson: "*"
+  espressif/cjson: "^1.7.19"

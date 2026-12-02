@@ -1,3 +1,9 @@
+## v1.0.1 - 2026-12-02
+
+### Bug Fixes
+
+* Build on ESP-IDF v6.0: depend on `espressif/cjson` (added to the manifest) instead of the `json` component, which IDF v6.0 removed. Require `rmaker_user_api >= 1.3.1`.
+
 ## v1.0.0 - 2026-11-20
 
 ### Enhancements

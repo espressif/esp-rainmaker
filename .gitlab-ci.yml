@@ -415,6 +415,13 @@ build_rainmaker_controller:
     EXAMPLE_TARGETS: "esp32s3"
     EXAMPLES: "rainmaker_controller"
 
+build_rainmaker_controller_v6.0:
+  extends: .build_template
+  image: espressif/idf:release-v6.0
+  variables:
+    EXAMPLE_TARGETS: "esp32s3"
+    EXAMPLES: "rainmaker_controller"
+
 # Same S3 image with UART CLI, LAN local control, and BLE provision of peers
 # turned off. The overlay takes precedence over sdkconfig.defaults.
 build_rainmaker_controller_min:
