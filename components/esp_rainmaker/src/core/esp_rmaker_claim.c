@@ -586,22 +586,26 @@ static void esp_rmaker_claim_csr_task(void *args)
 }
 static esp_err_t _esp_rmaker_claim_generate_csr(esp_rmaker_claim_data_t *claim_data)
 {
-    claim_csr_event_group = xEventGroupCreate();
+    /* Created once and never deleted: the CSR task reads the group after setting its bit,
+     * so the group must outlive the wait below. */
     if (!claim_csr_event_group) {
-        ESP_LOGE(TAG, "Couldn't create CSR event group.");
-        return ESP_ERR_NO_MEM;
+        claim_csr_event_group = xEventGroupCreate();
+        if (!claim_csr_event_group) {
+            ESP_LOGE(TAG, "Couldn't create CSR event group.");
+            return ESP_ERR_NO_MEM;
+        }
     }
 
 #define ESP_RMAKER_CLAIM_CSR_TASK_STACK_SIZE (10 * 1024)
     if (xTaskCreate(&esp_rmaker_claim_csr_task, "claim_csr_task", ESP_RMAKER_CLAIM_CSR_TASK_STACK_SIZE,
                     claim_data, (CONFIG_ESP_RMAKER_WORK_QUEUE_TASK_PRIORITY + 1), NULL) != pdPASS) {
         ESP_LOGE(TAG, "Couldn't create CSR generation task");
-        vEventGroupDelete(claim_csr_event_group);
         return ESP_ERR_NO_MEM;
     }
 
-    /* Wait for claim init to complete */
+    /* Wait for the CSR task, then clear the bit for the next CSR */
     xEventGroupWaitBits(claim_csr_event_group, CLAIM_CSR_TASK_BIT, false, true, portMAX_DELAY);
+    xEventGroupClearBits(claim_csr_event_group, CLAIM_CSR_TASK_BIT);
     if (claim_data->state == RMAKER_CLAIM_STATE_CSR_GENERATED) {
         return ESP_OK;
     }
@@ -1059,17 +1063,10 @@ static esp_rmaker_claim_data_t *esp_rmaker_claim_init(void)
         return NULL;
     }
 
-    /* Wait for claim init to complete */
+    /* Wait for claim init to complete, then clear the bit for assisted claiming's completion signal.
+     * The event group is kept: the claim task reads it after setting the bit. */
     xEventGroupWaitBits(claim_event_group, CLAIM_TASK_BIT, false, true, portMAX_DELAY);
-#ifdef CONFIG_ESP_RMAKER_SELF_CLAIM
-    /* For self-claiming, delete event group after PK generation */
-    vEventGroupDelete(claim_event_group);
-    claim_event_group = NULL;
-#else
-    /* For assisted claiming, clear the bit as it would be re-used later*/
     xEventGroupClearBits(claim_event_group, CLAIM_TASK_BIT);
-#endif
-    /* For assisted claiming, keep event group for claiming completion signaling */
     return claim_data;
 }
 
@@ -1101,8 +1098,8 @@ esp_err_t esp_rmaker_assisted_claim_perform(esp_rmaker_claim_data_t *claim_data)
     esp_event_handler_unregister(NETWORK_PROV_EVENT, NETWORK_PROV_INIT, &event_handler);
     esp_event_handler_unregister(NETWORK_PROV_EVENT, NETWORK_PROV_START, &event_handler);
     esp_rmaker_claim_data_free(claim_data);
-    vEventGroupDelete(claim_event_group);
-    claim_event_group = NULL;
+    /* The event group is kept: the claim endpoint's handler reads it after setting the bit. */
+    xEventGroupClearBits(claim_event_group, CLAIM_TASK_BIT);
     return err;
 }
 esp_rmaker_claim_data_t *esp_rmaker_assisted_claim_init(void)
