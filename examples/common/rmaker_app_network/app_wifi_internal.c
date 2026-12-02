@@ -5,6 +5,7 @@
    software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
    CONDITIONS OF ANY KIND, either express or implied.
 */
+#include <string.h>
 #include <sdkconfig.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -48,6 +49,30 @@ void app_wifi_internal_set_salt_verifier(const char *salt, size_t salt_len, cons
 #ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI
 static const char* TAG = "app_wifi";
 
+/* Masks a Wi-Fi passphrase for logs: keeps the first and last character and
+ * replaces the rest with '*', so a wrong or truncated entry can be spotted
+ * without printing the secret. Passphrases of 2 characters or fewer are fully
+ * masked. */
+static const char *mask_passphrase(const uint8_t *pass, size_t max_len, char *out, size_t out_len)
+{
+    size_t len = strnlen((const char *) pass, max_len);
+    if (len == 0) {
+        return "(none)";
+    }
+    if (len >= out_len) {
+        len = out_len - 1;
+    }
+    for (size_t i = 0; i < len; i++) {
+        out[i] = '*';
+    }
+    if (len > 2) {
+        out[0] = (char) pass[0];
+        out[len - 1] = (char) pass[len - 1];
+    }
+    out[len] = '\0';
+    return out;
+}
+
 /* WiFi event handler for post-provisioning reconnection management.
  * This handler should only be active after provisioning succeeds or when device is already provisioned.
  * During provisioning, the network_provisioning component handles WiFi connections internally.
@@ -78,10 +103,12 @@ static void prov_event_handler(void* arg, esp_event_base_t event_base,
                 break;
             case NETWORK_PROV_WIFI_CRED_RECV: {
                 wifi_sta_config_t *wifi_sta_cfg = (wifi_sta_config_t *)event_data;
+                char pass_masked[sizeof(wifi_sta_cfg->password) + 1];
                 ESP_LOGI(TAG, "Received Wi-Fi credentials"
                          "\n\tSSID     : %s\n\tPassword : %s",
                          (const char *) wifi_sta_cfg->ssid,
-                         (const char *) wifi_sta_cfg->password);
+                         mask_passphrase(wifi_sta_cfg->password, sizeof(wifi_sta_cfg->password),
+                                         pass_masked, sizeof(pass_masked)));
                 break;
             }
             case NETWORK_PROV_WIFI_CRED_FAIL: {

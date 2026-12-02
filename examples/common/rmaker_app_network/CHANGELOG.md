@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.5.2]
+
+### Fixed
+- The log for received Wi-Fi credentials no longer prints the password. It shows only its first and last character, with the rest as `*`.
+
 ## [1.5.1]
 
 ### Fixed

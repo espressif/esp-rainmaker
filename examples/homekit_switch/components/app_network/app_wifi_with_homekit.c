@@ -36,6 +36,31 @@ ESP_EVENT_DEFINE_BASE(APP_WIFI_EVENT);
 #endif /* CONFIG_APP_NETWORK_USE_WAC_PROVISIONING */
 
 static const char *TAG = "app_wifi";
+
+/* Masks a Wi-Fi passphrase for logs: keeps the first and last character and
+ * replaces the rest with '*', so a wrong or truncated entry can be spotted
+ * without printing the secret. Passphrases of 2 characters or fewer are fully
+ * masked. */
+static const char *mask_passphrase(const uint8_t *pass, size_t max_len, char *out, size_t out_len)
+{
+    size_t len = strnlen((const char *) pass, max_len);
+    if (len == 0) {
+        return "(none)";
+    }
+    if (len >= out_len) {
+        len = out_len - 1;
+    }
+    for (size_t i = 0; i < len; i++) {
+        out[i] = '*';
+    }
+    if (len > 2) {
+        out[0] = (char) pass[0];
+        out[len - 1] = (char) pass[len - 1];
+    }
+    out[len] = '\0';
+    return out;
+}
+
 static const int WIFI_CONNECTED_EVENT = BIT0;
 static EventGroupHandle_t wifi_event_group;
 
@@ -134,10 +159,12 @@ static void event_handler(void* arg, esp_event_base_t event_base,
                 break;
             case NETWORK_PROV_WIFI_CRED_RECV: {
                 wifi_sta_config_t *wifi_sta_cfg = (wifi_sta_config_t *)event_data;
+                char pass_masked[sizeof(wifi_sta_cfg->password) + 1];
                 ESP_LOGI(TAG, "Received Wi-Fi credentials"
                          "\n\tSSID     : %s\n\tPassword : %s",
                          (const char *) wifi_sta_cfg->ssid,
-                         (const char *) wifi_sta_cfg->password);
+                         mask_passphrase(wifi_sta_cfg->password, sizeof(wifi_sta_cfg->password),
+                                         pass_masked, sizeof(pass_masked)));
                 break;
             }
             case NETWORK_PROV_WIFI_CRED_FAIL: {
