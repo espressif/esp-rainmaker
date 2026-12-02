@@ -1097,6 +1097,8 @@ esp_err_t esp_rmaker_assisted_claim_perform(esp_rmaker_claim_data_t *claim_data)
     }
     esp_event_handler_unregister(NETWORK_PROV_EVENT, NETWORK_PROV_INIT, &event_handler);
     esp_event_handler_unregister(NETWORK_PROV_EVENT, NETWORK_PROV_START, &event_handler);
+    /* The claim endpoint's handler is given claim_data, so the endpoint goes before the data. */
+    network_prov_mgr_endpoint_unregister(CLAIM_ENDPOINT);
     esp_rmaker_claim_data_free(claim_data);
     /* The event group is kept: the claim endpoint's handler reads it after setting the bit. */
     xEventGroupClearBits(claim_event_group, CLAIM_TASK_BIT);
