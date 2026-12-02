@@ -41,6 +41,9 @@ dependencies:
   espressif/rmaker_controller_data:
     version: ">=1.0.0"
     override_path: '../../common/rmaker_controller_data/'
+  ## cJSON moved out of core IDF in v6.0; pull it from the registry.
+  espressif/cjson:
+    version: "^1.7.19"
 
   ## --- Tab5 / LVGL (used when CONFIG_EXAMPLE_RM_UI_ENABLE) ---
   lvgl/lvgl:
