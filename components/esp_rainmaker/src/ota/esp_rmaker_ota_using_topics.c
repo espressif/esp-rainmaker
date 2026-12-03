@@ -856,8 +856,10 @@ esp_err_t esp_rmaker_ota_fetch_with_delay(int time)
     TimerHandle_t timer = xTimerCreate(NULL, timer_ticks_to_wait, pdFALSE, NULL, esp_rmaker_ota_fetch_timer_cb);
     if (timer == NULL) {
         return ESP_ERR_NO_MEM;
-    } else {
-        xTimerStart(timer, 0);
+    }
+    if (xTimerStart(timer, 0) != pdPASS) {
+        xTimerDelete(timer, 0);
+        return ESP_FAIL;
     }
     return ESP_OK;
 }
