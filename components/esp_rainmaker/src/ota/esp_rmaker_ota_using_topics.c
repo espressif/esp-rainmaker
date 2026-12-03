@@ -120,7 +120,7 @@ static void ota_fetch_abort_in_flight(void)
     g_ota_fetch_state.retry_count = retry_count;
 }
 
-static void ota_fetch_timeout_timer_cb(TimerHandle_t xTimer)
+static void ota_fetch_timeout_work_fn(void *priv_data)
 {
     /* Timeout case: No PUBACK received within timeout period */
     ESP_LOGW(TAG, "OTA fetch timeout - no PUBACK received");
@@ -143,6 +143,17 @@ static void ota_fetch_timeout_timer_cb(TimerHandle_t xTimer)
 
     /* Schedule retry using common retry logic */
     ota_fetch_schedule_retry();
+}
+
+/* The timeout's work runs on the work queue, the task that runs the fetch it ends, so one task changes the fetch's
+ * state; a timer whose work the full queue refuses starts again to add it after another period.
+ */
+static void ota_fetch_timeout_timer_cb(TimerHandle_t xTimer)
+{
+    if (esp_rmaker_work_queue_add_task(ota_fetch_timeout_work_fn, NULL) != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to queue OTA fetch timeout");
+        xTimerStart(xTimer, 0);
+    }
 }
 
 
@@ -581,10 +592,20 @@ esp_err_t esp_rmaker_ota_fetch(void)
     return err;
 }
 
+/* The fetch can block (its MQTT publish, its handler registration, and the stop of its timeout timer, which waits for
+ * room in the timer command queue), so the timers that start it add it to the work queue, out of the timer's task.
+ */
+static void esp_rmaker_ota_fetch_work_fn(void *priv_data)
+{
+    esp_rmaker_ota_fetch();
+}
+
 #ifdef CONFIG_ESP_RMAKER_OTA_AUTOFETCH
 static void esp_rmaker_ota_autofetch_timer_cb(TimerHandle_t xTimer)
 {
-    esp_rmaker_ota_fetch();
+    if (esp_rmaker_work_queue_add_task(esp_rmaker_ota_fetch_work_fn, NULL) != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to queue OTA fetch");
+    }
     /* Restart for next autofetch period */
     xTimerStart(xTimer, 0);
 }
@@ -813,7 +834,12 @@ esp_err_t esp_rmaker_ota_enable_using_topics(esp_rmaker_ota_t *ota)
 
 static void esp_rmaker_ota_fetch_timer_cb(TimerHandle_t xTimer)
 {
-    esp_rmaker_ota_fetch();
+    if (esp_rmaker_work_queue_add_task(esp_rmaker_ota_fetch_work_fn, NULL) != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to queue OTA fetch");
+        if (xTimerStart(xTimer, 0) == pdPASS) {
+            return;
+        }
+    }
     xTimerDelete(xTimer, 0);
 }
 
@@ -830,8 +856,10 @@ esp_err_t esp_rmaker_ota_fetch_with_delay(int time)
     TimerHandle_t timer = xTimerCreate(NULL, timer_ticks_to_wait, pdFALSE, NULL, esp_rmaker_ota_fetch_timer_cb);
     if (timer == NULL) {
         return ESP_ERR_NO_MEM;
-    } else {
-        xTimerStart(timer, 0);
+    }
+    if (xTimerStart(timer, 0) != pdPASS) {
+        xTimerDelete(timer, 0);
+        return ESP_FAIL;
     }
     return ESP_OK;
 }
