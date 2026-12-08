@@ -73,7 +73,9 @@ static void register_get_node_id()
 
 static int wifi_prov_handler(int argc, char** argv)
 {
-#ifdef CONFIG_ESP_RMAKER_NETWORK_OVER_WIFI
+/* The network_prov_mgr Wi-Fi calls exist only when network_provisioning is built for Wi-Fi, which a
+ * Wi-Fi capable target need not be (e.g. CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE). */
+#if defined(CONFIG_ESP_RMAKER_NETWORK_OVER_WIFI) && defined(CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI)
     if (esp_rmaker_is_local_only()) {
         printf("%s: Not supported in local only mode.\n", TAG);
         return ESP_ERR_NOT_SUPPORTED;
@@ -120,7 +122,7 @@ static int wifi_prov_handler(int argc, char** argv)
     return ESP_OK;
 #else
     return ESP_ERR_NOT_SUPPORTED;
-#endif /* CONFIG_ESP_RMAKER_NETWORK_OVER_WIFI */
+#endif /* CONFIG_ESP_RMAKER_NETWORK_OVER_WIFI && CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI */
 }
 
 static void register_wifi_prov()
