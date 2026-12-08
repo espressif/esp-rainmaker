@@ -1,6 +1,6 @@
 set(priv_req qrcode nvs_flash esp_event vfs network_provisioning openthread)
 
-idf_component_register(SRCS "app_wifi_internal.c" "app_network.c" "app_thread_internal.c"
+idf_component_register(SRCS "app_wifi_internal.c" "app_network.c" "app_thread_internal.c" "app_transport_internal.c"
                     INCLUDE_DIRS "."
                     PRIV_INCLUDE_DIRS "private_include"
                     PRIV_REQUIRES ${priv_req})

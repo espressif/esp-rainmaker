@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.6.0]
+
+### Added
+- Transport-only builds: with `CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE` (network_provisioning with
+  no Wi-Fi or Thread), `app_network_start()` brings up the BLE session with no provisioning
+  endpoints, the same as `APP_NETWORK_BLE_MODE_SESSION_ONLY`. Only that BLE mode and the BLE
+  transport can be selected in such a build. Use it for nodes with no IP network, such as
+  Amazon Sidewalk nodes.
+
+### Changed
+- Allows `network_provisioning` 1.5.x (`^1.4.0`).
+
 ## [1.5.2]
 
 ### Fixed
