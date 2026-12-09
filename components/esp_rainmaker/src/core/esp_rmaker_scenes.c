@@ -318,6 +318,10 @@ static esp_err_t esp_rmaker_scenes_perform_operation(esp_rmaker_scene_t *scene, 
                         scene->id);
                 err = ESP_FAIL;
             }
+            if (err != ESP_OK) {
+                /* The scene was not added to the list, so nothing else refers to it */
+                esp_rmaker_scenes_free(scene);
+            }
             break;
 
         case OPERATION_EDIT:
@@ -369,9 +373,9 @@ static esp_err_t esp_rmaker_scenes_parse_json(void *data, size_t data_len, esp_r
 
     /* Parse all scenes */
     while(json_arr_get_object(&jctx, current_scene) == 0) {
-        /* Get ID */
-        json_obj_get_string(&jctx, "id", id, sizeof(id));
-        if (strlen(id) <= 0) {
+        /* Get ID. Reset it first, so that a missing or invalid ID does not reuse the previous one. */
+        memset(id, 0, sizeof(id));
+        if (json_obj_get_string(&jctx, "id", id, sizeof(id)) != 0 || strlen(id) <= 0) {
             ESP_LOGE(TAG, "ID not found in scene JSON");
             goto cleanup;
         }
