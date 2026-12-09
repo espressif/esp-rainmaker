@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,8 @@ static const char *TAG = "app_prov_claim";
 #include "app_rmaker_user_helper_api.h"
 
 #define CLAIM_FRAGMENT_SIZE 200
+/* Larger than the node's claim payload buffer (3072 bytes) */
+#define CLAIM_MAX_DEVICE_PAYLOAD 4096
 
 static esp_err_t claim_send_cmd(app_provision_session_t *session,
                                 RmakerClaim__RMakerClaimMsgType msg_type,
@@ -100,12 +103,17 @@ static esp_err_t collect_device_payload(app_provision_session_t *session,
         return err;
     }
 
-    if (!resp->resppayload->buf || !resp->resppayload->buf->payload.data) {
+    if (!resp->resppayload->buf) {
         rmaker_claim__rmaker_claim_payload__free_unpacked(resp, NULL);
         return ESP_ERR_INVALID_RESPONSE;
     }
 
     uint32_t total = resp->resppayload->buf->totallen;
+    if (total == 0 || total > CLAIM_MAX_DEVICE_PAYLOAD) {
+        ESP_LOGE(TAG, "Invalid claim payload length %" PRIu32, total);
+        rmaker_claim__rmaker_claim_payload__free_unpacked(resp, NULL);
+        return ESP_ERR_INVALID_RESPONSE;
+    }
     char *buf = calloc(1, total + 1);
     if (!buf) {
         rmaker_claim__rmaker_claim_payload__free_unpacked(resp, NULL);
@@ -115,17 +123,20 @@ static esp_err_t collect_device_payload(app_provision_session_t *session,
     uint32_t got = 0;
     while (1) {
         RmakerClaim__PayloadBuf *pb = resp->resppayload->buf;
-        if (pb->offset + pb->payload.len > total || got + pb->payload.len > total) {
+        /* Fragments must arrive in order, each one non-empty and within the total. */
+        if (!pb || pb->totallen != total || pb->offset != got ||
+                pb->payload.len == 0 || pb->payload.len > (total - got)) {
+            ESP_LOGE(TAG, "Invalid claim payload fragment");
             free(buf);
             rmaker_claim__rmaker_claim_payload__free_unpacked(resp, NULL);
             return ESP_ERR_INVALID_RESPONSE;
         }
-        memcpy(buf + pb->offset, pb->payload.data, pb->payload.len);
-        got = pb->offset + pb->payload.len;
+        memcpy(buf + got, pb->payload.data, pb->payload.len);
+        got += pb->payload.len;
         rmaker_claim__rmaker_claim_payload__free_unpacked(resp, NULL);
         resp = NULL;
 
-        if (got >= total) {
+        if (got == total) {
             break;
         }
 
