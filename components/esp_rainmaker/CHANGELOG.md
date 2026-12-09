@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.1
+
+### Bug Fixes
+
+- Builds when network_provisioning has no Wi-Fi network type on a Wi-Fi capable target, such as with
+  `CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE`. The `wifi-prov` console command then returns
+  `ESP_ERR_NOT_SUPPORTED`.
+
 ## 2.3.0
 
 ### New Features

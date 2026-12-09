@@ -25,6 +25,9 @@
 #include <esp_openthread_types.h>
 #include <app_thread_internal.h>
 #endif
+#ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE
+#include <app_transport_internal.h>
+#endif
 
 #include <esp_mac.h>
 
@@ -48,7 +51,10 @@
 ESP_EVENT_DEFINE_BASE(APP_NETWORK_EVENT);
 static const char *TAG = "app_network";
 #if !CONFIG_APP_NETWORK_ASYNCHRONOUS_CONNECTION
+#ifndef CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE
+/* A build with no network type never connects. */
 static const int NETWORK_CONNECTED_EVENT = BIT0;
+#endif
 static const int NETWORK_PROV_ENDED_EVENT = BIT1;
 static const int NETWORK_PROV_STARTED_EVENT = BIT2;
 static EventGroupHandle_t network_event_group;
@@ -104,7 +110,12 @@ static void intro_print(bool provisioned)
         printf("Follow these steps to get started:\n");
         printf("1. Download the ESP RainMaker phone app by visiting this link from your phone's browser:\n\n");
         printf("   %s\n\n", ESP_RMAKER_PHONE_APP_LINK);
+#ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE
+        /* No network to add the device to: the app reaches it over the BLE session. */
+        printf("2. Sign up and follow the steps on screen to add the device.\n");
+#else
         printf("2. Sign up and follow the steps on screen to add the device to your Wi-Fi/Thread network.\n");
+#endif
         printf("3. You are now ready to use the device and control it locally as well as remotely.\n");
         printf("   You can also use the Boot button on the board to control your device.\n");
     }
@@ -601,6 +612,9 @@ void app_network_init()
 #ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_THREAD
     ESP_ERROR_CHECK(thread_init());
 #endif
+#ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE
+    ESP_ERROR_CHECK(app_transport_internal_init());
+#endif
 #if !CONFIG_APP_NETWORK_ASYNCHRONOUS_CONNECTION
     network_event_group = xEventGroupCreate();
 #endif /* CONFIG_APP_NETWORK_ASYNCHRONOUS_CONNECTION */
@@ -714,6 +728,9 @@ esp_err_t app_network_start(app_network_pop_type_t pop_type)
 #ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_THREAD
     app_thread_internal_set_salt_verifier(salt, salt_len, verifier, verifier_len);
 #endif
+#ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE
+    app_transport_internal_set_salt_verifier(salt, salt_len, verifier, verifier_len);
+#endif
 #else
     const char *username = NULL;
 #endif
@@ -723,6 +740,11 @@ esp_err_t app_network_start(app_network_pop_type_t pop_type)
 #endif
 #ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_THREAD
     err = thread_start(pop, service_name, service_key, custom_mfg_data, custom_mfg_data_len, &provisioned);
+#endif
+#ifdef CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE
+    /* No network to provision: provisioned stays false, so the QR code for the
+     * BLE session is shown on every boot, as in session only mode. */
+    err = app_transport_internal_start(pop, service_name, custom_mfg_data, custom_mfg_data_len);
 #endif
     (void) service_key;
     if (err != ESP_OK) {

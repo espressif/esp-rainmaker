@@ -59,6 +59,13 @@ control, are not affected.
 
 
 
+### Builds with no network type
+
+Some nodes have no IP network at all, such as an Amazon Sidewalk node that only uses BLE locally.
+Build them with `CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE` (network_provisioning 1.5.0 or later). Then Wi-Fi and
+Thread code is left out of the build, only `APP_NETWORK_BLE_MODE_SESSION_ONLY` can be selected,
+and `app_network_start()` brings up the BLE session as in that mode. The limitations below apply.
+
 ### Limitations of BLE session only
 
 A node in this mode never joins a network, so `app_network_start()` returns without waiting for a

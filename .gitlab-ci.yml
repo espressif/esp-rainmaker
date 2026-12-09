@@ -138,6 +138,8 @@ before_script:
   - export SDKCONFIG_DEFAULTS="sdkconfig.defaults;$OVERLAY"
   - idf.py set-target $TARGET
   - idf.py build
+  # An unknown Kconfig symbol is dropped silently, so check the no-network overlay took effect
+  - if [[ "$OVERLAY" == *no_network* ]]; then grep -q '^CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE=y' sdkconfig; fi
   - done
   - done
 
@@ -288,7 +290,7 @@ build_led_light_ble_modes:
   image: espressif/idf:release-v5.5
   variables:
     EXAMPLE_TARGETS: "esp32c3 esp32c2 esp32h2"
-    SDKCONFIG_OVERLAYS: "sdkconfig.defaults.ble_session;sdkconfig.ci.ble_always sdkconfig.defaults.ble_session;sdkconfig.ci.ble_session_only"
+    SDKCONFIG_OVERLAYS: "sdkconfig.defaults.ble_session;sdkconfig.ci.ble_always sdkconfig.defaults.ble_session;sdkconfig.ci.ble_session_only sdkconfig.defaults.ble_session;sdkconfig.ci.no_network"
   script:
     - *build_led_light_overlays
 

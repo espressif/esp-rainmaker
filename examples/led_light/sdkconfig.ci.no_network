@@ -1,0 +1,4 @@
+# CI overlay: build led_light with no network type (BLE session only, no Wi-Fi/Thread code).
+# Needs network_provisioning 1.5.0 or later.
+CONFIG_NETWORK_PROV_NETWORK_TYPE_NONE=y
+CONFIG_OPENTHREAD_ENABLED=n
