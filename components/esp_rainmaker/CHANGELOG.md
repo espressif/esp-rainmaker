@@ -8,6 +8,18 @@
   from the provisioning client. The data must now fit in the claim buffer, and fragments must be
   contiguous. Before, a client with a provisioning session could send an offset that made the
   node write outside the buffer.
+- Schedules and scenes: an add that is rejected (for example beyond the maximum count) now frees
+  the new schedule or scene. Repeated rejected adds used to leak memory until the node ran out of
+  heap. An entry with a missing or invalid `id` no longer acts on the previous entry's `id`.
+- On-network challenge-response over Thread: a node ID longer than 40 characters is rejected
+  instead of overflowing the SRP TXT record buffer.
+- HTTPS OTA: progress reporting (`CONFIG_ESP_RMAKER_OTA_PROGRESS_SUPPORT`) no longer divides by
+  zero when the file size is unknown, as for OTA using params. Resumption now needs an exact
+  `file_md5` match; an empty or prefix MD5 used to match.
+- MQTT OTA: an image smaller than one batch of blocks no longer reads past the block bitmap.
+- OTA: the stored job ID is read with room for the NULL terminator, and an invalid OTA JSON
+  payload is logged with its length.
+- Self claiming: a response that fills the claim buffer no longer writes one byte past it.
 
 ## 2.3.1
 
