@@ -496,13 +496,17 @@ static esp_err_t esp_rmaker_claim_perform_common(esp_rmaker_claim_data_t *claim_
     len = esp_http_client_fetch_headers(client);
     int status = esp_http_client_get_status_code(client);
     if ((len > 0) && (status == 200)) {
-        len = esp_http_client_read_response(client, claim_data->payload, sizeof(claim_data->payload));
-        claim_data->payload[len] = '\0';
-        esp_http_client_close(client);
-        esp_http_client_cleanup(client);
-        return ESP_OK;
+        /* Leave room for the NULL terminator */
+        len = esp_http_client_read_response(client, claim_data->payload, sizeof(claim_data->payload) - 1);
+        if (len >= 0) {
+            claim_data->payload[len] = '\0';
+            esp_http_client_close(client);
+            esp_http_client_cleanup(client);
+            return ESP_OK;
+        }
+        ESP_LOGE(TAG, "Failed to read response for %s", url);
     } else {
-        len = esp_http_client_read_response(client, claim_data->payload, sizeof(claim_data->payload));
+        len = esp_http_client_read_response(client, claim_data->payload, sizeof(claim_data->payload) - 1);
         if (len >= 0) {
             claim_data->payload[len] = 0;
         }
