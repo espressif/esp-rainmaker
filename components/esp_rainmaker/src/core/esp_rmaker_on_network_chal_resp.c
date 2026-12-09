@@ -261,6 +261,11 @@ static esp_err_t srp_client_register_service(const esp_rmaker_on_network_chal_re
     /* Set hostname to node_id */
     const char *node_id = esp_rmaker_get_node_id();
     if (node_id) {
+        /* node_id is also copied to the TXT value buffer below */
+        if (strlen(node_id) > SRP_MAX_HOST_NAME_LEN) {
+            ESP_LOGE(TAG, "Node ID too long for SRP host name");
+            return ESP_ERR_INVALID_ARG;
+        }
         srp_client_set_host(node_id);
     }
 
