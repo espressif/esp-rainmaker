@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+- Assisted claiming: validate the offset and total length of each claim data fragment received
+  from the provisioning client. The data must now fit in the claim buffer, and fragments must be
+  contiguous. Before, a client with a provisioning session could send an offset that made the
+  node write outside the buffer.
+
 ## 2.3.1
 
 ### Bug Fixes

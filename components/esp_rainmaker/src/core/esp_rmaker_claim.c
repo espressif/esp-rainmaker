@@ -699,14 +699,19 @@ ProtobufCBinaryData *esp_rmaker_assisted_claim_validate_data(RmakerClaim__Payloa
         response->resppayload->status = RMAKER_CLAIM__RMAKER_CLAIM_STATUS__InvalidParam;
         return NULL;
     }
-    if ((recv_payload_buf->len + recv_payload->offset) > recv_payload->totallen) {
-        ESP_LOGE(TAG, "Received data exceeds total length.");
-        response->resppayload->status = RMAKER_CLAIM__RMAKER_CLAIM_STATUS__InvalidParam;
+    /* The complete data must fit in the payload buffer, leaving room for the NULL terminator
+     * that the JSON parsing relies on.
+     */
+    if (recv_payload->totallen >= sizeof(claim_data->payload)) {
+        ESP_LOGE(TAG, "Received data too long (%"PRIu32" bytes).", recv_payload->totallen);
+        response->resppayload->status = RMAKER_CLAIM__RMAKER_CLAIM_STATUS__NoMemory;
         return NULL;
     }
-    if (recv_payload_buf->len >= sizeof(claim_data->payload)) {
-        ESP_LOGE(TAG, "Received data too long (%d bytes).", recv_payload_buf->len);
-        response->resppayload->status = RMAKER_CLAIM__RMAKER_CLAIM_STATUS__NoMemory;
+    /* Overflow safe check that the fragment lies within the total length. */
+    if ((recv_payload->offset > recv_payload->totallen) ||
+            (recv_payload_buf->len > (recv_payload->totallen - recv_payload->offset))) {
+        ESP_LOGE(TAG, "Received data exceeds total length.");
+        response->resppayload->status = RMAKER_CLAIM__RMAKER_CLAIM_STATUS__InvalidParam;
         return NULL;
     }
     return recv_payload_buf;
@@ -749,6 +754,12 @@ esp_err_t esp_rmaker_assisted_claim_handle_init(RmakerClaim__RMakerClaimPayload 
         } else {
             claim_data->state = RMAKER_CLAIM_STATE_INIT_DONE;
         }
+    }
+    if ((claim_data->payload_len >= sizeof(claim_data->payload)) ||
+            (claim_data->payload_offset > claim_data->payload_len)) {
+        ESP_LOGE(TAG, "Invalid Claim Verify Payload state.");
+        response->resppayload->status = RMAKER_CLAIM__RMAKER_CLAIM_STATUS__InvalidState;
+        return ESP_OK;
     }
     RmakerClaim__PayloadBuf *payload_buf = response->resppayload->buf;
     payload_buf->totallen = claim_data->payload_len;
@@ -797,9 +808,19 @@ esp_err_t esp_rmaker_assisted_claim_handle_verify(RmakerClaim__RMakerClaimPayloa
         claim_data->payload_offset = 0;
         claim_data->payload_len = 0;
     }
+    /* Fragments must be contiguous. A fragment may be resent, but cannot leave a gap. */
+    if (recv_payload->offset > claim_data->payload_len) {
+        ESP_LOGE(TAG, "Unexpected Claim Verify fragment offset %"PRIu32", expected %u.",
+                recv_payload->offset, (unsigned int)claim_data->payload_len);
+        response->resppayload->status = RMAKER_CLAIM__RMAKER_CLAIM_STATUS__InvalidParam;
+        return ESP_OK;
+    }
+    /* validate_data() has ensured that offset + len < sizeof(claim_data->payload). */
     claim_data->payload_offset = recv_payload->offset;
     memcpy(claim_data->payload + claim_data->payload_offset, recv_payload_buf->data, recv_payload_buf->len);
-    claim_data->payload_len += recv_payload_buf->len;
+    claim_data->payload_len = recv_payload->offset + recv_payload_buf->len;
+    /* A resent fragment can end before data from earlier fragments, so terminate at the received length */
+    claim_data->payload[claim_data->payload_len] = '\0';
 
     if ((recv_payload->offset + recv_payload_buf->len) == recv_payload->totallen) {
         ESP_LOGD(TAG, "Received complete response of len = %"PRIu32" bytes for Claim Verify", recv_payload->totallen);
