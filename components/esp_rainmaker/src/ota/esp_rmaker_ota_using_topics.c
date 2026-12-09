@@ -185,7 +185,8 @@ esp_err_t esp_rmaker_ota_report_status_using_topics(esp_rmaker_ota_handle_t ota_
         esp_err_t err = nvs_open_from_partition(ESP_RMAKER_NVS_PART_NAME, RMAKER_OTA_NVS_NAMESPACE, NVS_READWRITE, &handle);
         if (err == ESP_OK) {
             char job_id[64] = {0};
-            size_t len = sizeof(job_id);
+            /* Stored as a blob without the NULL terminator */
+            size_t len = sizeof(job_id) - 1;
             if ((err = nvs_get_blob(handle, RMAKER_OTA_JOB_ID_NVS_NAME, job_id, &len)) == ESP_OK) {
                 json_gen_obj_set_string(&jstr, "ota_job_id", job_id);
                 nvs_erase_key(handle, RMAKER_OTA_JOB_ID_NVS_NAME);
@@ -288,7 +289,7 @@ static void ota_url_handler(const char *topic, void *payload, size_t payload_len
 #endif
     int ret = json_parse_start(&jctx, (char *)payload, (int) payload_len);
     if (ret != 0) {
-        ESP_LOGE(TAG, "Invalid JSON received: %s", (char *)payload);
+        ESP_LOGE(TAG, "Invalid JSON received: %.*s", (int) payload_len, (char *)payload);
         esp_rmaker_ota_report_status(ota_handle, OTA_STATUS_FAILED, "Aborted. JSON Payload error");
         ota->ota_in_progress = false;
         return;

@@ -167,7 +167,7 @@ static esp_err_t esp_rmaker_ota_use_https(esp_rmaker_ota_handle_t ota_handle, es
         uint16_t written_len = 0;
         bool resume_ota = false;
         if (esp_rmaker_https_ota_get_len_and_md5_from_nvs(&written_len, &file_md5) == ESP_OK) {
-            if (strncmp(file_md5, ota_data->file_md5, strlen(ota_data->file_md5)) != 0) {
+            if ((ota_data->file_md5[0] == '\0') || (strcmp(file_md5, ota_data->file_md5) != 0)) {
                 ESP_LOGW(TAG, "File MD5 mismatch, seems a new firmware, not resuming OTA");
             } else {
                 resume_ota = true;
@@ -274,7 +274,8 @@ static esp_err_t esp_rmaker_ota_use_https(esp_rmaker_ota_handle_t ota_handle, es
 #ifdef CONFIG_ESP_RMAKER_OTA_PROGRESS_SUPPORT
         int image_size = ota_data->filesize;
         int read_size = esp_https_ota_get_image_len_read(https_ota_handle);
-        int ota_progress = 100 * read_size / image_size; // The unit is %
+        /* filesize is not known for every OTA (eg. OTA using params) */
+        int ota_progress = (image_size > 0) ? (100 * read_size / image_size) : 0; // The unit is %
         /* When ota_progress is 0 or 100, we will not report the progress, beacasue the 0 and 100 is reported by additional_info `Downloading Firmware Image` and
          * `Firmware Image download complete`. And every progress will only report once and the progress is increasing.
          */

@@ -923,6 +923,9 @@ esp_err_t esp_mqtt_ota_begin(esp_rmaker_mqtt_ota_config_t *config, esp_rmaker_mq
     mqtt_ota_handle->file_fetch_params->block_bitmap = block_bitmap;
     mqtt_ota_handle->file_fetch_params->bitmap_len = bitmap_len;
     mqtt_ota_handle->file_fetch_params->blocks_remaining = num_blocks;
+    /* An image smaller than one batch must not request (or index the bitmap) past its last block */
+    mqtt_ota_handle->file_fetch_params->current_no_of_blocks =
+        MIN((uint32_t)config->blocks_per_request, num_blocks);
 
 #ifdef RMAKER_OTA_MQTT_OTA_RESUMPTION
     /* Resume bookkeeping. The caller supplies file_md5 + resume_offset_blocks
