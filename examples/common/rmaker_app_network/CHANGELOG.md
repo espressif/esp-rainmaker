@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- The log for received Wi-Fi credentials no longer runs past a 32-character SSID, which is not NULL terminated. It used to print the Wi-Fi password that follows it in clear.
+
 ## [1.6.0]
 
 ### Added
