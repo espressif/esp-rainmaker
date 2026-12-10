@@ -56,6 +56,22 @@ jobs:
             target: esp32s3
             idf_image: espressif/idf:v5.5.5
             kvs_sdk_branch: main
+          # ESP32-P4-EYE and ESP32-P4X-EYE. The C6 runs network_adapter, and the P4
+          # image carries it and flashes it at boot (slave_flasher). The board is the
+          # sdkconfig overlay name, and it also ends the image name.
+          # optional: a failure here only drops these two images from the deploy.
+          - example: camera/standalone
+            target: esp32p4
+            board: p4_eye
+            idf_image: espressif/idf:v5.5.5
+            kvs_sdk_branch: main
+            optional: true
+          - example: camera/standalone
+            target: esp32p4
+            board: p4x_eye
+            idf_image: espressif/idf:v5.5.5
+            kvs_sdk_branch: main
+            optional: true
           # Matter controller needs the ESP-Matter toolchain (gn, zap, host tools)
           # bundled in the esp-matter docker image. esp32s3 only (octal PSRAM, 8 MB flash).
           - example: matter/matter_controller
@@ -90,7 +106,21 @@ jobs:
           # Lets use the assisted claim by default for launchpad examples
           grep -q '^CONFIG_ESP_RMAKER_ASSISTED_CLAIM=y' sdkconfig.defaults || echo "CONFIG_ESP_RMAKER_ASSISTED_CLAIM=y" >> sdkconfig.defaults
 
-          idf.py set-target ${{ matrix.target }} build
+          BOARD="${{ matrix.board }}"
+          if [ -n "$BOARD" ]; then
+            # The P4 image carries the C6 network_adapter images in target-firmware/.
+            NA=$KVS_SDK_PATH/examples/network_adapter
+            idf.py -C $NA -B $NA/build_c6 \
+              -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32c6;sdkconfig.defaults.p4_eye_pair.esp32c6' \
+              set-target esp32c6 build
+            cp $NA/build_c6/bootloader/bootloader.bin target-firmware/bootloader.bin
+            cp $NA/build_c6/partition_table/partition-table.bin target-firmware/partition-table.bin
+            cp $NA/build_c6/network_adapter.bin target-firmware/app.bin
+            idf.py -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.${{ matrix.target }};sdkconfig.defaults.$BOARD.${{ matrix.target }}" \
+              set-target ${{ matrix.target }} build
+          else
+            idf.py set-target ${{ matrix.target }} build
+          fi
 
           cd build
           TARGET_CHIP=`cat project_description.json | python3 -c 'import sys,json; print(json.load(sys.stdin)["target"])'`
@@ -98,6 +128,8 @@ jobs:
           APP_ELF=`cat project_description.json | python3 -c 'import sys,json; print(json.load(sys.stdin)["app_elf"])'`
 
           OUT_BIN=$ESP_RMAKER_PATH/images/"$TARGET_CHIP"_RainMaker_"$APP_BIN"
+          # One image per board: <target>_RainMaker_<app>_<board>.bin
+          [ -n "$BOARD" ] && OUT_BIN="${OUT_BIN%.bin}_$BOARD.bin"
           esptool.py --chip $TARGET_CHIP merge_bin -o $OUT_BIN @flash_args
 
           # Keeps .symtab for function names and .debug_frame for the RISC-V GDB unwind.
@@ -107,7 +139,7 @@ jobs:
 
       - name: Set artifact name
         id: artifact
-        run: echo "name=build-images-${{ matrix.target }}-$(echo '${{ matrix.example }}' | tr '/' '_')" >> $GITHUB_OUTPUT
+        run: echo "name=build-images-${{ matrix.target }}-$(echo '${{ matrix.example }}' | tr '/' '_')${{ matrix.board && format('-{0}', matrix.board) || '' }}" >> $GITHUB_OUTPUT
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

@@ -109,7 +109,8 @@ EOF
         echo "android_app_url = \"https://play.google.com/store/apps/details?id=com.espressif.rainmaker\"" >> $OUT_FILE
         README_PATH="${app#*_}"
         # Handle nested camera examples
-        if [[ $README_PATH == "standalone_camera" ]]; then
+        # standalone_camera_<board> is a per-board P4 image of the same example.
+        if [[ $README_PATH == "standalone_camera" || $README_PATH == standalone_camera_* ]]; then
             README_PATH="camera/standalone"
         elif [[ $README_PATH == "split_camera" ]]; then
             README_PATH="camera/split_mode"
