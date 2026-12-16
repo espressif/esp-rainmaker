@@ -174,7 +174,9 @@ esp_err_t esp_rmaker_node_auth_sign_msg(const void *challenge, size_t inlen, voi
         err = esp_ds_init_data_ctx(ds_ctx);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Failed to initialise DS data context, err:%d", err);
-            esp_ds_deinit_data_ctx();
+            /* Not esp_ds_deinit_data_ctx() - it's absent before v5.4.4/v5.5.3;
+             * the DS lock is all init acquired here. */
+            esp_ds_release_ds_lock();
             esp_secure_cert_free_ds_ctx(ds_ctx);
             goto cleanup;
         }
@@ -191,7 +193,9 @@ esp_err_t esp_rmaker_node_auth_sign_msg(const void *challenge, size_t inlen, voi
             err = ESP_FAIL;
         }
         mbedtls_rsa_free(&ds_pad_ctx);
-        esp_ds_deinit_data_ctx();
+        /* Release the DS lock init took (not esp_ds_deinit_data_ctx(), absent
+         * before v5.4.4/v5.5.3); else the next signing attempt wedges on it. */
+        esp_ds_release_ds_lock();
         esp_secure_cert_free_ds_ctx(ds_ctx);
 #endif /* ESP_IDF_VERSION */
         if (err != ESP_OK) {
