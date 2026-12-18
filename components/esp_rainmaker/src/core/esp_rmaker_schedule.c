@@ -422,6 +422,10 @@ static esp_err_t esp_rmaker_schedule_operation_add(esp_rmaker_schedule_t *schedu
         return ret;
     }
     ret = esp_rmaker_schedule_add_to_list(schedule);
+    if (ret != ESP_OK) {
+        esp_schedule_delete(schedule->handle);
+        schedule->handle = NULL;
+    }
     return ret;
 }
 
@@ -809,14 +813,20 @@ static esp_err_t esp_rmaker_schedule_perform_operation(esp_rmaker_schedule_t *sc
     switch (operation) {
     case OPERATION_ADD:
         if (schedule_priv_data->total_schedules < MAX_SCHEDULES) {
-            esp_rmaker_schedule_operation_add(schedule);
-            if (enabled == true) {
+            err = esp_rmaker_schedule_operation_add(schedule);
+            if (err != ESP_OK) {
+                ESP_LOGE(TAG, "Failed to add schedule with id %s", schedule->id);
+            } else if (enabled == true) {
                 esp_rmaker_schedule_operation_enable(schedule);
             }
         } else {
             ESP_LOGE(TAG, "Max schedules (%d) reached. Not adding this schedule with id %s", MAX_SCHEDULES,
                      schedule->id);
             err = ESP_FAIL;
+        }
+        if (err != ESP_OK) {
+            /* The schedule was not added to the list, so nothing else refers to it */
+            esp_rmaker_schedule_free(schedule);
         }
         break;
 
@@ -862,9 +872,9 @@ static esp_err_t esp_rmaker_schedule_parse_json(void *data, size_t data_len, esp
 
     /* Parse all schedules */
     while (json_arr_get_object(&jctx, current_schedule) == 0) {
-        /* Get ID */
-        json_obj_get_string(&jctx, "id", id, sizeof(id));
-        if (strlen(id) <= 0) {
+        /* Get ID. Reset it first, so that a missing or invalid ID does not reuse the previous one. */
+        memset(id, 0, sizeof(id));
+        if (json_obj_get_string(&jctx, "id", id, sizeof(id)) != 0 || strlen(id) <= 0) {
             ESP_LOGE(TAG, "ID not found in schedule JSON");
             goto cleanup;
         }

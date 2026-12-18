@@ -161,7 +161,9 @@ static void event_handler(void* arg, esp_event_base_t event_base,
                 wifi_sta_config_t *wifi_sta_cfg = (wifi_sta_config_t *)event_data;
                 char pass_masked[sizeof(wifi_sta_cfg->password) + 1];
                 ESP_LOGI(TAG, "Received Wi-Fi credentials"
-                         "\n\tSSID     : %s\n\tPassword : %s",
+                         "\n\tSSID     : %.*s\n\tPassword : %s",
+                         /* A 32-byte SSID is not NULL terminated */
+                         (int) strnlen((const char *) wifi_sta_cfg->ssid, sizeof(wifi_sta_cfg->ssid)),
                          (const char *) wifi_sta_cfg->ssid,
                          mask_passphrase(wifi_sta_cfg->password, sizeof(wifi_sta_cfg->password),
                                          pass_masked, sizeof(pass_masked)));

@@ -940,7 +940,8 @@ static void esp_ota_rollback(TimerHandle_t handle)
 
         /* Copy job_id to a separate key for new firmware to use */
         char job_id[64] = {0};
-        size_t job_id_len = sizeof(job_id);
+        /* Stored as a blob without the NULL terminator */
+        size_t job_id_len = sizeof(job_id) - 1;
         if (nvs_get_blob(nvs_handle_fail, RMAKER_OTA_JOB_ID_NVS_NAME, job_id, &job_id_len) == ESP_OK) {
             set_err = nvs_set_str(nvs_handle_fail, RMAKER_OTA_FAIL_JOB_ID_NVS_NAME, job_id);
             if (set_err != ESP_OK) {
