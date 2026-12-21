@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.3.2
 
 ### Bug Fixes
 
+- The `json_parser` dependency accepts any 2.x version from 2.0.0 (`^2.0.0`, was `~2.0.0`).
+  Projects that also use a component needing `json_parser` 2.2 or later, such as
+  esp-homekit-sdk, now resolve their dependencies.
 - Assisted claiming: validate the offset and total length of each claim data fragment received
   from the provisioning client. The data must now fit in the claim buffer, and fragments must be
   contiguous. Before, a client with a provisioning session could send an offset that made the
