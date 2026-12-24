@@ -277,7 +277,7 @@ esp_err_t esp_rmaker_ota_fetch(void);
  *
  * @param[in] time Delay (in seconds)
  *
- * @return ESP_OK if the OTA fetch timer was created.
+ * @return ESP_OK if the OTA fetch timer was created and started.
  * @return error on failure
  */
 esp_err_t esp_rmaker_ota_fetch_with_delay(int time);
