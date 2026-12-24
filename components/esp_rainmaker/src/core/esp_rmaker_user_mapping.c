@@ -61,8 +61,8 @@ static user_mapping_retry_state_t g_user_mapping_retry_state = {0};
 
 /* Forward declarations */
 static void esp_rmaker_user_mapping_cb(void *priv_data);
-static void user_mapping_retry_cleanup(void);
-static void user_mapping_schedule_retry(void);
+static void user_mapping_retry_cleanup(TickType_t ticks_to_wait);
+static void user_mapping_schedule_retry(TickType_t ticks_to_wait);
 
 static void esp_rmaker_user_mapping_cleanup_data(void)
 {
@@ -79,11 +79,11 @@ static void esp_rmaker_user_mapping_cleanup_data(void)
 }
 
 /* Helper functions for user mapping queue retry */
-static void user_mapping_retry_cleanup(void)
+static void user_mapping_retry_cleanup(TickType_t ticks_to_wait)
 {
     if (g_user_mapping_retry_state.retry_timer) {
-        xTimerStop(g_user_mapping_retry_state.retry_timer, portMAX_DELAY);
-        xTimerDelete(g_user_mapping_retry_state.retry_timer, portMAX_DELAY);
+        xTimerStop(g_user_mapping_retry_state.retry_timer, ticks_to_wait);
+        xTimerDelete(g_user_mapping_retry_state.retry_timer, ticks_to_wait);
         g_user_mapping_retry_state.retry_timer = NULL;
     }
 
@@ -91,6 +91,9 @@ static void user_mapping_retry_cleanup(void)
     memset(&g_user_mapping_retry_state, 0, sizeof(g_user_mapping_retry_state));
 }
 
+/* Runs on the timer service task, the only reader of the timer command queue, so the timer
+ * commands it sends must not wait for room in that queue.
+ */
 static void user_mapping_retry_timer_cb(TimerHandle_t xTimer)
 {
     ESP_LOGI(TAG, "Retrying user mapping task queue (attempt %u/%u)",
@@ -102,20 +105,20 @@ static void user_mapping_retry_timer_cb(TimerHandle_t xTimer)
     if (esp_rmaker_work_queue_add_task(esp_rmaker_user_mapping_cb, NULL) != ESP_OK) {
         ESP_LOGW(TAG, "Failed to queue user mapping task on retry %u", g_user_mapping_retry_state.retry_count);
         /* Schedule another retry if we haven't exceeded max attempts */
-        user_mapping_schedule_retry();
+        user_mapping_schedule_retry(0);
     } else {
         ESP_LOGI(TAG, "Successfully queued user mapping task on retry %u", g_user_mapping_retry_state.retry_count);
-        user_mapping_retry_cleanup();
+        user_mapping_retry_cleanup(0);
     }
 }
 
-static void user_mapping_schedule_retry(void)
+static void user_mapping_schedule_retry(TickType_t ticks_to_wait)
 {
     g_user_mapping_retry_state.retry_count++;
 
     if (g_user_mapping_retry_state.retry_count > USER_MAPPING_MAX_RETRIES) {
         ESP_LOGE(TAG, "User mapping task queue failed after %u attempts. Giving up.", USER_MAPPING_MAX_RETRIES);
-        user_mapping_retry_cleanup();
+        user_mapping_retry_cleanup(ticks_to_wait);
         return;
     }
 
@@ -131,8 +134,8 @@ static void user_mapping_schedule_retry(void)
 
     /* Check if timer already exists and clean it up to prevent resource leak */
     if (g_user_mapping_retry_state.retry_timer) {
-        xTimerStop(g_user_mapping_retry_state.retry_timer, portMAX_DELAY);
-        xTimerDelete(g_user_mapping_retry_state.retry_timer, portMAX_DELAY);
+        xTimerStop(g_user_mapping_retry_state.retry_timer, ticks_to_wait);
+        xTimerDelete(g_user_mapping_retry_state.retry_timer, ticks_to_wait);
         g_user_mapping_retry_state.retry_timer = NULL;
     }
 
@@ -142,13 +145,13 @@ static void user_mapping_schedule_retry(void)
                                                           pdFALSE, NULL, user_mapping_retry_timer_cb);
     if (!g_user_mapping_retry_state.retry_timer) {
         ESP_LOGE(TAG, "Failed to create user mapping retry timer");
-        user_mapping_retry_cleanup();
+        user_mapping_retry_cleanup(ticks_to_wait);
         return;
     }
 
     if (xTimerStart(g_user_mapping_retry_state.retry_timer, 0) != pdPASS) {
         ESP_LOGE(TAG, "Failed to start user mapping retry timer");
-        user_mapping_retry_cleanup();
+        user_mapping_retry_cleanup(ticks_to_wait);
     }
 }
 
@@ -220,7 +223,7 @@ static void esp_rmaker_user_mapping_config_reported_event_handler(void* arg, esp
         /* Queue the user mapping task now that RainMaker config is reported */
         if (esp_rmaker_work_queue_add_task(esp_rmaker_user_mapping_cb, NULL) != ESP_OK) {
             ESP_LOGW(TAG, "Failed to queue user mapping task after RainMaker config reported. Starting retry mechanism.");
-            user_mapping_schedule_retry();
+            user_mapping_schedule_retry(portMAX_DELAY);
         } else {
             ESP_LOGI(TAG, "Successfully queued user mapping task after RainMaker config reported.");
         }
@@ -356,7 +359,7 @@ esp_err_t esp_rmaker_start_user_node_mapping(char *user_id, char *secret_key)
     if (state == ESP_RMAKER_STATE_CONFIG_REPORTED || state == ESP_RMAKER_STATE_STARTED) {
         if (esp_rmaker_work_queue_add_task(esp_rmaker_user_mapping_cb, NULL) != ESP_OK) {
             ESP_LOGW(TAG, "Failed to queue user mapping task. Starting retry mechanism.");
-            user_mapping_schedule_retry();
+            user_mapping_schedule_retry(portMAX_DELAY);
         }
     } else {
         /* RainMaker config is not reported, register for config reported event */
@@ -496,7 +499,7 @@ esp_err_t esp_rmaker_user_node_mapping_init(void)
 esp_err_t esp_rmaker_user_node_mapping_deinit(void)
 {
     /* Clean up retry state */
-    user_mapping_retry_cleanup();
+    user_mapping_retry_cleanup(portMAX_DELAY);
 
     /* Unregister any pending MQTT event handlers to prevent resource leak */
     esp_event_handler_unregister(RMAKER_EVENT, RMAKER_EVENT_CONFIG_REPORTED,
